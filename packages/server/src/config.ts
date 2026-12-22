@@ -32,6 +32,8 @@ export interface Config {
   domainMap: string;
   /** The built portal. */
   portal: string;
+  /** The commits that the image was built from; a checkout does not say. */
+  revisions: Record<'prism' | 'tools' | 'domainMap', string | undefined>;
   structurizr: ServiceConfig | undefined;
   backstage: ServiceConfig | undefined;
   marquez: (ServiceConfig & { api: string }) | undefined;
@@ -83,6 +85,11 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     tools: resolve(text('OECM_TOOLS_DIR') ?? join(REPOSITORY, '../oecm-tools')),
     domainMap: resolve(text('DOMAIN_MAP_DIR') ?? join(REPOSITORY, '../domain-map')),
     portal: resolve(text('PRISM_PORTAL_DIR') ?? join(REPOSITORY, 'packages/portal/dist')),
+    revisions: {
+      prism: text('PRISM_REVISION'),
+      tools: text('OECM_TOOLS_REVISION'),
+      domainMap: text('DOMAIN_MAP_REVISION'),
+    },
     structurizr: service('STRUCTURIZR'),
     backstage: service('BACKSTAGE'),
     marquez: marquez === undefined ? undefined : { ...marquez, api: marquezApi! },

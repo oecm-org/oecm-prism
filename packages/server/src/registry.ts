@@ -151,7 +151,7 @@ export const VIEWERS: readonly Viewer[] = [
     path: '/?filters%5Bkind%5D=component&filters%5Buser%5D=all',
     health: '/.backstage/health/v1/readiness',
     follows: 'notice',
-    // It reads the catalog every five seconds or so (services/backstage/app-config.yaml).
+    // It reads the catalog every five seconds or so (compose.yaml).
     delay: 9000,
     start: starts('backstage'),
   },

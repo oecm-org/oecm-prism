@@ -13,7 +13,7 @@ import {
 import { filesAddress, Link, viewerAddress } from './router.tsx';
 
 export function Overview({ state }: { state: PrismState }) {
-  const { model, viewers, formats, busy, exportedAt, duration } = state;
+  const { model, viewers, formats, busy, exportedAt, duration, parts } = state;
   return (
     <div className="page overview">
       <div className="page-head">
@@ -57,6 +57,21 @@ export function Overview({ state }: { state: PrismState }) {
           </ul>
         </section>
       ))}
+
+      <section className="parts quiet" aria-label="Versions">
+        {parts.map(({ name, homepage, version, revision }) => (
+          <span key={name}>
+            <a
+              href={revision === undefined ? homepage : `${homepage}/commits/${revision}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {name}
+            </a>{' '}
+            {version} {revision !== undefined && <code>{revision.slice(0, 7)}</code>}
+          </span>
+        ))}
+      </section>
     </div>
   );
 }

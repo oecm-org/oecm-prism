@@ -95,7 +95,18 @@ export interface ViewerState {
   revision: string;
 }
 
+/** One of the projects that this server is put together from. */
+export interface Part {
+  name: string;
+  homepage: string;
+  /** The version in its package.json: that of its last release, also when it has newer changes. */
+  version: string | undefined;
+  /** The commit, when the image says it. */
+  revision: string | undefined;
+}
+
 export interface PrismState {
+  parts: Part[];
   model: ModelState;
   formats: FormatState[];
   viewers: ViewerState[];

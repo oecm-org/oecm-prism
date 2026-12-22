@@ -53,6 +53,7 @@ export async function fakeTools(directory: string): Promise<string> {
           return [{ path: 'a.sql', content: 'select 1' }];
         }),
       };`,
+    'package.json': '{"type":"module","version":"1.2.3"}',
     'packages/core/package.json': '{"type":"module"}',
     'packages/export/package.json': '{"type":"module"}',
   });

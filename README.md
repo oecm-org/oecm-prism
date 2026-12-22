@@ -7,20 +7,29 @@ exports the model again for each viewer and the open pages follow.
 
 ## Start
 
-You need Docker with Compose, and checkouts of
-[oecm-tools](https://github.com/apostx/oecm-tools) and
-[domain-map](https://github.com/apostx/domain-map) next to this one:
+You need Docker with Compose 2.23.1 or newer, the file [compose.yaml](compose.yaml) in a directory of
+its own, and the directory with your model. Everything else is in the images.
+
+The image of Prism is private. Log in once, with your GitHub name and a
+[token](https://github.com/settings/tokens/new?scopes=read:packages&description=OECM%20Prism) that
+has only the scope `read:packages`, in place of the password:
 
 ```sh
-docker compose up --build
+docker login ghcr.io
 ```
 
-Then open <http://localhost:8080>. This shows the example model of oecm-tools. To show yours, name
-its directory, in the environment or in a file `.env` (see [.env.example](.env.example)):
+Name the directory of the model in a file `.env` next to compose.yaml. [.env.example](.env.example)
+lists the other settings.
 
 ```sh
-OECM_MODEL_DIR=/path/to/model docker compose up --build
+OECM_MODEL_DIR=/path/to/model
 ```
+
+```sh
+docker compose up
+```
+
+Then open <http://localhost:8080>. Without `OECM_MODEL_DIR`, it shows an example model.
 
 Edit the model while it runs. A saved change is exported within a few seconds; the LikeC4 page takes
 about ten.
@@ -28,6 +37,20 @@ about ten.
 All images together take about 5 GB of disk, most of it for Marquez and Backstage. To leave out the
 viewers that need a server of their own, name what to start: `docker compose up prism`, or
 `docker compose up prism structurizr`. The menu shows the others as not running.
+
+## Update
+
+```sh
+docker compose pull
+```
+
+```sh
+docker compose up
+```
+
+The image is built again after every change of Prism, and every night when DomainMap or oecm-tools
+has changed. The overview shows at its end which commits of the three are in the one that runs.
+[Publishing the image](docs/publishing.md) has the details, also how to go back to an earlier one.
 
 ## Viewers
 
@@ -115,15 +138,23 @@ npm run test:e2e        # browser journeys on the example model; needs Chromium 
 npm run format
 ```
 
-Without Docker, the checkouts of oecm-tools and domain-map need their dependencies, and domain-map
-also `npm run viewer:build` and `npm run likec4:install`. The viewers with a server of their own are
+This needs checkouts of [oecm-tools](https://github.com/apostx/oecm-tools) and
+[domain-map](https://github.com/apostx/domain-map) next to this one, with their dependencies, and
+for domain-map also `npm run viewer:build` and `npm run likec4:install`. The viewers with a server of their own are
 then left out, unless `STRUCTURIZR_URL` and the like name one ([config.ts](packages/server/src/config.ts)).
+
+[compose.build.yaml](compose.build.yaml) builds the image from the three checkouts, instead of
+loading the published one:
+
+```sh
+docker compose -f compose.yaml -f compose.build.yaml up --build
+```
 
 The journeys also run against the services of Compose, on a copy of a model that they may change:
 
 ```sh
 mkdir -p .prism/e2e/model
-OECM_MODEL_DIR=.prism/e2e/model docker compose up --build --detach
+OECM_MODEL_DIR=.prism/e2e/model docker compose -f compose.yaml -f compose.build.yaml up --build --detach
 PRISM_URL=http://localhost:8080 npm run test:e2e
 ```
 

@@ -8,6 +8,7 @@ import type { Config } from './config.ts';
 import { emptyModel, type WorkerReport, type WorkerRequest } from './export-worker.ts';
 import { Latest } from './latest.ts';
 import { lineageEntries, sendLineage, type LineageEvent } from './marquez.ts';
+import { readParts } from './parts.ts';
 import { publish } from './publish.ts';
 import { initialViewers, VIEWERS, type ServiceViewer, type Viewer } from './registry.ts';
 import { buildSite, SITES } from './sites.ts';
@@ -39,6 +40,7 @@ export class Prism {
     this.#config = config;
     this.#work = join(config.exports, '.prism');
     this.store = new Store({
+      parts: [],
       model: emptyModel('waiting'),
       formats: [],
       viewers: initialViewers(config),
@@ -51,6 +53,7 @@ export class Prism {
   }
 
   async start(): Promise<void> {
+    this.store.update({ parts: await readParts(this.#config) });
     await rm(join(this.#work, 'sites'), { recursive: true, force: true });
     this.#watcher = watch(this.#config.model, this.#config.pollInterval, () => this.export());
     void this.#checkHealth();

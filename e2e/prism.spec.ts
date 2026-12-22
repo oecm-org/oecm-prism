@@ -73,6 +73,7 @@ test('opens every viewer from the menu', async ({ page }) => {
   await settled(page, true);
   await page.goto('/');
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await expect(page.getByLabel('Versions')).toContainText(/domain-map \d+\.\d+/);
   for (const viewer of (await state(page)).viewers)
     if (viewer.status !== 'offline') await open(page, viewer);
 });

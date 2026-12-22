@@ -73,6 +73,20 @@ describe('Prism', () => {
     expect(viewer(again, 'likec4').status).toBe('ready');
   });
 
+  it('says which versions it runs with, as far as they are known', async () => {
+    const prism = await start(await testConfig({ OECM_TOOLS_REVISION: '0123abc' }));
+    expect(prism.store.state.parts).toEqual([
+      expect.objectContaining({ name: 'oecm-prism', version: expect.stringMatching(/^\d/) }),
+      {
+        name: 'oecm-tools',
+        homepage: 'https://github.com/apostx/oecm-tools',
+        version: '1.2.3',
+        revision: '0123abc',
+      },
+      expect.objectContaining({ name: 'domain-map', version: undefined, revision: undefined }),
+    ]);
+  });
+
   it('keeps the viewers apart when an exporter or a site fails', async () => {
     const config = await testConfig();
     await write(config.model, { 'oecm.json': model({ name: 'Good', apis: ['a'] }) });

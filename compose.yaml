@@ -2,25 +2,23 @@
 #
 # "docker compose up" starts all of them. To leave out the ones that need a server of their own,
 # name what to start: "docker compose up prism", or "docker compose up prism structurizr".
+#
+# This file and the directory of the model are all that is needed of this repository. It takes
+# Docker Compose 2.23.1 or newer. compose.build.yaml builds the image instead of loading it.
 
 name: oecm-prism
 
 services:
   # The menu, the exports and the viewers that run in the browser.
   prism:
-    image: oecm-prism
-    build:
-      context: .
-      additional_contexts:
-        oecm-tools: ${OECM_TOOLS:-../oecm-tools}
-        domain-map: ${DOMAIN_MAP:-../domain-map}
-      args:
-        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    image: ${PRISM_IMAGE:-ghcr.io/apostx/oecm-prism:latest}
     init: true
     restart: unless-stopped
     ports:
       - '${PRISM_BIND:-127.0.0.1}:${PRISM_PORT:-8080}:8080'
     environment:
+      # Empty without a model of yours: then the example in the image is shown.
+      OECM_MODEL_DIR: ${OECM_MODEL_DIR:+/model}
       OECM_MODEL_FILE: ${OECM_MODEL_FILE:-}
       PRISM_POLL_INTERVAL: ${PRISM_POLL_INTERVAL:-1000}
       PRISM_HOSTS: ${PRISM_HOSTS:-localhost,127.0.0.1,[::1]}
@@ -33,9 +31,10 @@ services:
       BACKSTAGE_URL: http://backstage:7007
       BACKSTAGE_ADDRESS: ${BACKSTAGE_ADDRESS:-http://localhost:${BACKSTAGE_PORT:-8083}}
     volumes:
-      # The model. It is only read; a change in it leads to new exports.
+      # The model. It is only read; a change in it leads to new exports. A mount needs some
+      # directory, so without a model it is the one of this file, which is then not looked at.
       - type: bind
-        source: ${OECM_MODEL_DIR:-../oecm-tools/packages/specification/examples/platform}
+        source: ${OECM_MODEL_DIR:-.}
         target: /model
         read_only: true
         bind:
@@ -124,14 +123,58 @@ services:
       # Backstage works only under the address that it knows as its own.
       BACKSTAGE_BASE_URL: ${BACKSTAGE_ADDRESS:-http://localhost:${BACKSTAGE_PORT:-8083}}
       PRISM_BASE_URL: ${PRISM_ADDRESS:-http://localhost:${PRISM_PORT:-8080}}
+    configs:
+      - source: backstage
+        target: /etc/prism/app-config.yaml
     volumes:
-      - ./services/backstage/app-config.yaml:/etc/prism/app-config.yaml:ro
       - type: volume
         source: exports
         target: /exports
         read_only: true
         volume:
           nocopy: true
+
+configs:
+  # Settings on top of those of the official image, which is the example app of the Backstage
+  # project: https://github.com/backstage/backstage/blob/master/app-config.yaml. Backstage itself
+  # fills in the variables with "$$", from its environment above.
+  backstage:
+    content: |
+      app:
+        title: OECM catalog
+        baseUrl: $${BACKSTAGE_BASE_URL}
+
+      organization:
+        name: OECM
+
+      backend:
+        baseUrl: $${BACKSTAGE_BASE_URL}
+        cors:
+          origin: $${BACKSTAGE_BASE_URL}
+        csp:
+          # The menu shows Backstage in a frame.
+          frame-ancestors: ["'self'", 'http://localhost:*', 'http://127.0.0.1:*', '$${PRISM_BASE_URL}']
+          # Without a proxy in front, there is no HTTPS that the browser could upgrade to.
+          upgrade-insecure-requests: false
+
+      auth:
+        providers:
+          # Like the other viewers, it asks for no password. The image runs in production mode, in which
+          # Backstage refuses guests unless this says otherwise.
+          guest:
+            dangerouslyAllowOutsideDevelopment: true
+
+      catalog:
+        # The model is the only source, so nothing is registered or changed here.
+        readonly: true
+        # How long a change of the export may take to show.
+        processingInterval: { seconds: 5 }
+        orphanStrategy: delete
+        rules:
+          - allow: [Component, API, Resource, System, Domain, Location, Group, User]
+        locations:
+          - type: file
+            target: /exports/backstage/catalog-info.yaml
 
 volumes:
   exports:

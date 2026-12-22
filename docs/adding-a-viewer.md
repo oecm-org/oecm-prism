@@ -37,7 +37,8 @@ For a program with a server, such as Structurizr.
 
 1. Add the service to [compose.yaml](../compose.yaml), with its port on `PRISM_BIND` and a fixed
    version. Mount the volume `exports` read-only with `nocopy: true`. A service that writes next to
-   its export gets a volume of its own, like Structurizr.
+   its export gets a volume of its own, like Structurizr. Settings that it reads from a file go into
+   `configs`, so that compose.yaml works without the rest of the repository.
 2. Add its setting to `Config` in [config.ts](../packages/server/src/config.ts): `<NAME>_URL` is
    where Prism reaches it, `<NAME>_ADDRESS` where the browser does.
 3. In the entry, `health` is a path that answers when the service is ready, `follows` says how its
