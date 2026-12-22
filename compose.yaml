@@ -1,0 +1,138 @@
+# Every viewer of an OECM model behind one menu: http://localhost:8080
+#
+# "docker compose up" starts all of them. To leave out the ones that need a server of their own,
+# name what to start: "docker compose up prism", or "docker compose up prism structurizr".
+
+name: oecm-prism
+
+services:
+  # The menu, the exports and the viewers that run in the browser.
+  prism:
+    image: oecm-prism
+    build:
+      context: .
+      additional_contexts:
+        oecm-tools: ${OECM_TOOLS:-../oecm-tools}
+        domain-map: ${DOMAIN_MAP:-../domain-map}
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    init: true
+    restart: unless-stopped
+    ports:
+      - '${PRISM_BIND:-127.0.0.1}:${PRISM_PORT:-8080}:8080'
+    environment:
+      OECM_MODEL_FILE: ${OECM_MODEL_FILE:-}
+      PRISM_POLL_INTERVAL: ${PRISM_POLL_INTERVAL:-1000}
+      PRISM_HOSTS: ${PRISM_HOSTS:-localhost,127.0.0.1,[::1]}
+      # Where this container reaches each service, and the port where the browser does.
+      STRUCTURIZR_URL: http://structurizr:8080
+      STRUCTURIZR_ADDRESS: ${STRUCTURIZR_ADDRESS:-:${STRUCTURIZR_PORT:-8081}}
+      MARQUEZ_URL: http://marquez:3000
+      MARQUEZ_API_URL: http://marquez-api:5000
+      MARQUEZ_ADDRESS: ${MARQUEZ_ADDRESS:-:${MARQUEZ_PORT:-8082}}
+      BACKSTAGE_URL: http://backstage:7007
+      BACKSTAGE_ADDRESS: ${BACKSTAGE_ADDRESS:-http://localhost:${BACKSTAGE_PORT:-8083}}
+    volumes:
+      # The model. It is only read; a change in it leads to new exports.
+      - type: bind
+        source: ${OECM_MODEL_DIR:-../oecm-tools/packages/specification/examples/platform}
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false
+      # The exports, in a directory for each format.
+      - exports:/exports
+      # Structurizr also writes to its directory, so that one is a volume of its own.
+      - structurizr:/exports/structurizr
+
+  structurizr:
+    image: structurizr/structurizr:${STRUCTURIZR_VERSION:-latest}
+    command: local
+    restart: unless-stopped
+    depends_on:
+      - prism
+    ports:
+      - '${PRISM_BIND:-127.0.0.1}:${STRUCTURIZR_PORT:-8081}:8080'
+    environment:
+      # How often an open diagram looks for a new workspace, in milliseconds.
+      STRUCTURIZR_AUTOREFRESHINTERVAL: 2000
+    volumes:
+      - type: volume
+        source: structurizr
+        target: /usr/local/structurizr
+        volume:
+          # Or the volume would get the owner and mode of this image, and prism could not write to it.
+          nocopy: true
+
+  marquez:
+    image: marquezproject/marquez-web:0.50.0
+    restart: unless-stopped
+    depends_on:
+      - marquez-api
+    ports:
+      - '${PRISM_BIND:-127.0.0.1}:${MARQUEZ_PORT:-8082}:3000'
+    environment:
+      MARQUEZ_HOST: marquez-api
+      MARQUEZ_PORT: 5000
+      WEB_PORT: 3000
+
+  marquez-api:
+    image: marquezproject/marquez:0.50.0
+    restart: unless-stopped
+    depends_on:
+      marquez-db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: marquez-db
+      POSTGRES_PORT: 5432
+      SEARCH_ENABLED: 'false'
+
+  # Only marquez-api reaches it, and it holds nothing that is not exported from the model.
+  marquez-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: marquez
+      POSTGRES_PASSWORD: marquez
+      POSTGRES_DB: marquez
+    healthcheck:
+      test: ['CMD', 'pg_isready', '--username', 'marquez']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - marquez:/var/lib/postgresql/data
+
+  backstage:
+    image: ghcr.io/backstage/backstage:${BACKSTAGE_VERSION:-1.55.2}
+    command:
+      - node
+      - packages/backend
+      - --config
+      - app-config.yaml
+      - --config
+      - /etc/prism/app-config.yaml
+    restart: unless-stopped
+    depends_on:
+      # It gives up on a catalog that is not there when it starts.
+      prism:
+        condition: service_healthy
+    ports:
+      - '${PRISM_BIND:-127.0.0.1}:${BACKSTAGE_PORT:-8083}:7007'
+    environment:
+      # Backstage works only under the address that it knows as its own.
+      BACKSTAGE_BASE_URL: ${BACKSTAGE_ADDRESS:-http://localhost:${BACKSTAGE_PORT:-8083}}
+      PRISM_BASE_URL: ${PRISM_ADDRESS:-http://localhost:${PRISM_PORT:-8080}}
+    volumes:
+      - ./services/backstage/app-config.yaml:/etc/prism/app-config.yaml:ro
+      - type: volume
+        source: exports
+        target: /exports
+        read_only: true
+        volume:
+          nocopy: true
+
+volumes:
+  exports:
+  structurizr:
+  marquez:

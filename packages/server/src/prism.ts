@@ -1,0 +1,334 @@
+// Keeps the viewers up to date with the model: every change of the model directory leads to an
+// export of all formats, and every changed export to the viewers that read it.
+
+import { fork } from 'node:child_process';
+import { readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Config } from './config.ts';
+import { emptyModel, type WorkerReport, type WorkerRequest } from './export-worker.ts';
+import { Latest } from './latest.ts';
+import { lineageEntries, sendLineage, type LineageEvent } from './marquez.ts';
+import { publish } from './publish.ts';
+import { initialViewers, VIEWERS, type ServiceViewer, type Viewer } from './registry.ts';
+import { buildSite, SITES } from './sites.ts';
+import type { FormatState, ViewerState } from './state.ts';
+import { Store } from './store.ts';
+import { watch, type Watcher } from './watch.ts';
+
+const HEALTH_INTERVAL = 3000;
+
+export class Prism {
+  readonly store: Store;
+  readonly #config: Config;
+  /** Everything of this server that is not an export, in a directory next to the exports. */
+  readonly #work: string;
+  readonly #export: Latest<void>;
+  readonly #sites = new Map<string, Latest<string>>();
+  readonly #siteDirectories = new Map<string, string>();
+  #siteCount = 0;
+  readonly #lineage: Latest<string>;
+  /** Whether each service answered the last time. */
+  readonly #online = new Map<string, boolean>();
+  readonly #stop = new AbortController();
+  #watcher: Watcher | undefined;
+  #healthTimer: NodeJS.Timeout | undefined;
+
+  constructor(config: Config) {
+    this.#config = config;
+    this.#work = join(config.exports, '.prism');
+    this.store = new Store({
+      model: emptyModel('waiting'),
+      formats: [],
+      viewers: initialViewers(config),
+      busy: false,
+    });
+    this.#export = new Latest((_, signal) => this.#runExport(signal));
+    for (const id of Object.keys(SITES))
+      this.#sites.set(id, new Latest((revision, signal) => this.#runSite(id, revision, signal)));
+    this.#lineage = new Latest((revision, signal) => this.#runLineage(revision, signal));
+  }
+
+  async start(): Promise<void> {
+    await rm(join(this.#work, 'sites'), { recursive: true, force: true });
+    this.#watcher = watch(this.#config.model, this.#config.pollInterval, () => this.export());
+    void this.#checkHealth();
+  }
+
+  stop(): void {
+    this.#stop.abort();
+    this.#watcher?.stop();
+    clearTimeout(this.#healthTimer);
+    this.#export.stop();
+    this.#lineage.stop();
+    for (const site of this.#sites.values()) site.stop();
+  }
+
+  /** Exports the model again, whether or not it changed. */
+  export(): void {
+    this.#export.request();
+  }
+
+  /** The directory of the site of a viewer, when it was built. */
+  site(id: string): string | undefined {
+    return this.#siteDirectories.get(id);
+  }
+
+  async #runExport(signal: AbortSignal): Promise<void> {
+    const started = performance.now();
+    const staging = join(this.#work, 'staging');
+    this.store.update({ busy: true });
+    try {
+      await rm(staging, { recursive: true, force: true });
+      const report = await runWorker(
+        {
+          model: this.#config.model,
+          modelFile: this.#config.modelFile,
+          tools: this.#config.tools,
+          staging,
+          cache: join(this.#work, 'cache'),
+        },
+        signal,
+      );
+      if (report.formats !== undefined) {
+        const formats: FormatState[] = [];
+        for (const format of report.formats)
+          formats.push(await this.#publish(format, join(staging, format.id)));
+        this.store.update({ formats });
+        await this.#updateViewers(formats);
+      }
+      this.store.update({
+        model: report.model,
+        exportedAt: new Date().toISOString(),
+        duration: Math.round(performance.now() - started),
+      });
+      const { status, name, problemCount } = report.model;
+      console.log(`Model ${name ?? ''} is ${status} (${problemCount} problems)`);
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error(error);
+      const message = `The export stopped: ${(error as Error).message}. The log of the server has the details.`;
+      this.store.update({
+        model: {
+          ...emptyModel('invalid'),
+          problems: [{ severity: 'error', code: 'export-failed', message }],
+          problemCount: 1,
+        },
+      });
+    } finally {
+      await rm(staging, { recursive: true, force: true }).catch(() => {});
+      this.store.update({ busy: false });
+    }
+  }
+
+  /** Publishes the files of one format; when that fails, the files before stay. */
+  async #publish(
+    { id, name, target, problems, failed }: NonNullable<WorkerReport['formats']>[number],
+    staged: string,
+  ): Promise<FormatState> {
+    const previous = this.store.state.formats.find((format) => format.id === id);
+    const unchanged = {
+      files: previous?.files ?? [],
+      revision: previous?.revision ?? '',
+      updatedAt: previous?.updatedAt ?? new Date().toISOString(),
+    };
+    const common = { id, name, target };
+    if (failed) return { ...common, ...unchanged, problems };
+    try {
+      const published = await publish(
+        staged,
+        join(this.#config.exports, id),
+        join(this.#work, 'records', `${id}.json`),
+      );
+      const { updatedAt } =
+        published.revision === previous?.revision
+          ? unchanged
+          : { updatedAt: new Date().toISOString() };
+      return { ...common, ...published, updatedAt, problems };
+    } catch (error) {
+      console.error(error);
+      const message = `The files could not be written: ${(error as Error).message}`;
+      return {
+        ...common,
+        ...unchanged,
+        problems: [{ severity: 'error', code: 'write-failed', message }, ...problems],
+      };
+    }
+  }
+
+  async #updateViewers(formats: FormatState[]): Promise<void> {
+    for (const viewer of VIEWERS) {
+      const state = this.#viewer(viewer.id);
+      if (state === undefined) continue;
+      const read = formats.filter(({ id }) => viewer.formats.includes(id));
+      const revision = read.map((format) => format.revision).join('-');
+      const empty = read.every(({ files }) => files.length === 0);
+      if (viewer.kind === 'files') {
+        const entries = read.flatMap(({ id, files }) =>
+          files
+            .filter(({ path }) => viewer.opens(path))
+            .map(({ path }) => ({
+              label: id === 'documents' ? `${path} (document)` : path,
+              path: exportPath(id, path),
+            })),
+        );
+        const status = entries.length === 0 ? 'empty' : 'ready';
+        this.#change(viewer.id, { status, entries, revision });
+      } else if (viewer.kind === 'site') {
+        // Only a change of the normalized model leads to a new site, or an attempt that failed.
+        if (state.revision !== revision || state.status === 'failed')
+          this.#sites.get(viewer.id)!.request(revision);
+      } else if (viewer.config === 'marquez') {
+        const events = empty ? [] : await this.#readLineage(read[0]!);
+        const entries = lineageEntries(events);
+        const changed = state.revision !== revision || state.status === 'failed';
+        this.#change(viewer.id, { entries });
+        if (changed) this.#lineage.request(revision);
+      } else {
+        this.#change(viewer.id, {
+          revision,
+          ...this.#serviceStatus(viewer, empty),
+          entries: empty ? [] : [{ label: viewer.title, path: viewer.path }],
+        });
+      }
+    }
+  }
+
+  async #runSite(id: string, revision: string, signal: AbortSignal): Promise<void> {
+    const previous = this.site(id);
+    this.#change(id, { status: previous === undefined ? 'waiting' : 'updating' });
+    // A directory of its own each time, since the one before is served until this one is complete.
+    const directory = join(this.#work, 'sites', `${id}-${++this.#siteCount}`);
+    try {
+      const model = join(this.#config.exports, 'oecm', 'oecm.json');
+      await buildSite(SITES[id]!, this.#config.domainMap, model, directory, signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      this.#change(id, { status: 'failed', revision, message: (error as Error).message });
+      return;
+    }
+    this.#siteDirectories.set(id, directory);
+    this.#change(id, {
+      status: this.#sites.get(id)!.waiting ? 'updating' : 'ready',
+      revision,
+      entries: [{ label: this.#viewer(id)!.title, path: `/viewers/${id}/` }],
+    });
+    if (previous !== undefined) await rm(previous, { recursive: true, force: true });
+  }
+
+  async #readLineage(format: FormatState): Promise<LineageEvent[]> {
+    const texts = await Promise.all(
+      format.files.map(({ path }) => readFile(join(this.#config.exports, format.id, path), 'utf8')),
+    );
+    return texts.flatMap((text) => JSON.parse(text) as LineageEvent[]);
+  }
+
+  async #runLineage(revision: string, signal: AbortSignal): Promise<void> {
+    const service = this.#config.marquez;
+    const format = this.store.state.formats.find(({ id }) => id === 'openlineage');
+    // Without an answer yet, it is sent as soon as there is one.
+    if (service === undefined || format === undefined || !this.#online.get('marquez')) return;
+    const viewer = this.#viewer('marquez')!;
+    this.#change('marquez', { status: viewer.revision === '' ? 'waiting' : 'updating' });
+    try {
+      const events = await this.#readLineage(format);
+      const record = join(this.#work, 'records', 'marquez.namespaces.json');
+      await sendLineage(service.api, events, record, signal);
+      this.#change('marquez', { status: events.length === 0 ? 'empty' : 'ready', revision });
+    } catch (error) {
+      if (signal.aborted) return;
+      const message = `The lineage could not be sent to Marquez: ${(error as Error).message}`;
+      this.#change('marquez', { status: 'failed', revision, message });
+    }
+  }
+
+  /** The state of a service that reads its export by itself. */
+  #serviceStatus(viewer: ServiceViewer, empty: boolean): Pick<ViewerState, 'status' | 'message'> {
+    if (!this.#online.get(viewer.id)) return { status: 'offline', message: viewer.start };
+    return { status: empty ? 'empty' : 'ready' };
+  }
+
+  async #checkHealth(): Promise<void> {
+    const services = VIEWERS.filter((viewer) => viewer.kind === 'service');
+    await Promise.all(
+      services.map(async (viewer) => {
+        const service = this.#config[viewer.config];
+        if (service === undefined) return;
+        const answers = await Promise.all([
+          answersAt(`${service.url}${viewer.health}`),
+          'api' in service ? answersAt(`${service.api}/api/v1/namespaces`) : true,
+        ]);
+        const online = answers.every(Boolean);
+        if (this.#online.get(viewer.id) === online || this.#stop.signal.aborted) return;
+        this.#online.set(viewer.id, online);
+        this.#changeHealth(viewer, online);
+      }),
+    );
+    if (!this.#stop.signal.aborted)
+      this.#healthTimer = setTimeout(() => void this.#checkHealth(), HEALTH_INTERVAL);
+  }
+
+  #changeHealth(viewer: ServiceViewer, online: boolean): void {
+    const formats = this.store.state.formats.filter(({ id }) => viewer.formats.includes(id));
+    if (!online) {
+      this.#change(viewer.id, { status: 'offline', message: viewer.start });
+    } else if (formats.length === 0) {
+      this.#change(viewer.id, { status: 'waiting' });
+    } else if (viewer.config === 'marquez') {
+      // Its database may be a new one, so everything is sent again.
+      this.#change(viewer.id, { status: 'waiting' });
+      this.#lineage.request(formats[0]!.revision);
+    } else {
+      const empty = formats.every(({ files }) => files.length === 0);
+      this.#change(viewer.id, { status: empty ? 'empty' : 'ready' });
+    }
+  }
+
+  #viewer(id: string): ViewerState | undefined {
+    return this.store.state.viewers.find((viewer) => viewer.id === id);
+  }
+
+  /** Changes members of a viewer; a message lasts until the next status. */
+  #change(id: Viewer['id'], change: Partial<ViewerState>): void {
+    this.store.update({
+      viewers: this.store.state.viewers.map((viewer) => {
+        if (viewer.id !== id) return viewer;
+        const { message, ...rest } = viewer;
+        const kept = change.status === undefined && message !== undefined ? { message } : {};
+        return { ...rest, ...kept, ...change };
+      }),
+    });
+  }
+}
+
+/** Where this server serves an exported file. */
+export function exportPath(format: string, path: string): string {
+  return `/exports/${format}/${path.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+function runWorker(request: WorkerRequest, signal: AbortSignal): Promise<WorkerReport> {
+  return new Promise((resolve, reject) => {
+    const child = fork(join(import.meta.dirname, 'export-worker.ts'), {
+      stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+      signal,
+      killSignal: 'SIGKILL',
+    });
+    let report: WorkerReport | undefined;
+    child.once('message', (message) => (report = message as WorkerReport));
+    child.once('error', reject);
+    child.once('close', (code, killed) => {
+      if (report !== undefined) resolve(report);
+      else reject(new Error(`the exporter ended with ${killed ?? `code ${code}`}`));
+    });
+    child.send(request);
+  });
+}
+
+async function answersAt(url: string): Promise<boolean> {
+  try {
+    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(2500) });
+    await response.body?.cancel();
+    return response.status < 400;
+  } catch {
+    return false;
+  }
+}

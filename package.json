@@ -1,0 +1,35 @@
+{
+  "name": "oecm-prism",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Every viewer of an OECM model behind one menu, in Docker, exported again whenever the model changes.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "npm run build --workspace @oecm-prism/portal",
+    "start": "node packages/server/src/main.ts",
+    "dev:portal": "npm run dev --workspace @oecm-prism/portal",
+    "test": "vitest run",
+    "test:e2e": "npm run build && playwright test",
+    "typecheck": "tsc -p tsconfig.json && tsc -p packages/portal/tsconfig.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^24.19.2",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  }
+}

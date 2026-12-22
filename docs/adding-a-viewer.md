@@ -1,0 +1,55 @@
+# Adding a viewer
+
+A viewer reads one or more export formats of
+[oecm-tools](https://github.com/apostx/oecm-tools). If the format does not exist yet, it is added
+there first; Prism picks up new formats by itself.
+
+Every viewer has an entry in [registry.ts](../packages/server/src/registry.ts) with its title, the
+area of the menu and the formats that it reads. The `kind` says how it runs. Choose the first that
+fits:
+
+## `files`: a page in the browser
+
+For a library that shows one file, such as Swagger UI.
+
+1. Add the library to `packages/portal/package.json`, with an exact version, and to `BUNDLED` in
+   `vite.config.ts`, which copies its license.
+2. Add `packages/portal/viewers/<id>/index.html` and `main.ts`, like those of the other viewers.
+   `showFile` gives the page the content of the exported file.
+3. In the entry, `opens` says which files of the formats the viewer can open.
+
+The menu offers a list when there are several files, and loads the page again when they change.
+
+## `site`: a static site that is built
+
+For a tool that writes a site from the model, such as LikeC4.
+
+1. Add the command that builds it to `SITES` in [sites.ts](../packages/server/src/sites.ts). It gets
+   the normalized model and an empty directory.
+2. Install the tool in the [Dockerfile](../Dockerfile).
+
+The site is built after every change of the normalized model, next to the one that is shown, and
+takes its place when it is complete.
+
+## `service`: a server of its own
+
+For a program with a server, such as Structurizr.
+
+1. Add the service to [compose.yaml](../compose.yaml), with its port on `PRISM_BIND` and a fixed
+   version. Mount the volume `exports` read-only with `nocopy: true`. A service that writes next to
+   its export gets a volume of its own, like Structurizr.
+2. Add its setting to `Config` in [config.ts](../packages/server/src/config.ts): `<NAME>_URL` is
+   where Prism reaches it, `<NAME>_ADDRESS` where the browser does.
+3. In the entry, `health` is a path that answers when the service is ready, and `refreshes` says
+   whether its open pages notice new exports by themselves.
+4. If the service does not read files, send it the export, as
+   [marquez.ts](../packages/server/src/marquez.ts) does.
+
+The page is shown in a frame. A service that forbids that with `X-Frame-Options` or
+`frame-ancestors` has to be configured to allow it.
+
+## Checks
+
+Add what the viewer shows of the example model to `VIEWERS` in
+[prism.spec.ts](../e2e/prism.spec.ts). The journeys then open it from the menu, and check that it
+shows a change of the model by itself.

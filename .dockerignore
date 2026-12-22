@@ -1,0 +1,11 @@
+# Only what the image is built from.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!LICENSE
+!NOTICE
+!packages
+**/node_modules
+**/dist
+**/test

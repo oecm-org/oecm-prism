@@ -1,0 +1,22 @@
+html,
+body,
+#viewer {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: #fff;
+  color: #1d2230;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+.viewer-error {
+  max-width: 60ch;
+  margin: 48px auto;
+  padding: 0 24px;
+}
+.viewer-error pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

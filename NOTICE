@@ -1,0 +1,9 @@
+OECM Prism
+Copyright 2026 The OECM authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The image contains the viewers that it runs, each under its own license, which is copied next to
+its files: DomainMap (Apache-2.0), LikeC4 (MIT), Swagger UI (Apache-2.0), the AsyncAPI React
+component (Apache-2.0), GraphQL Voyager (MIT) and bpmn-js (bpmn.io license). Structurizr, Marquez,
+PostgreSQL and Backstage run from the images of their own projects.

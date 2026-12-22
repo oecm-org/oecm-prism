@@ -1,0 +1,259 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import type { Config } from '../src/config.ts';
+import { createHttpServer } from '../src/http.ts';
+import { Prism } from '../src/prism.ts';
+import type { PrismState, ViewerState } from '../src/state.ts';
+import { testConfig, until, write } from './helpers.ts';
+
+async function listen(server: Server): Promise<string> {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  onTestFinished(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+async function start(config: Config): Promise<Prism> {
+  const prism = new Prism(config);
+  onTestFinished(() => prism.stop());
+  await prism.start();
+  return prism;
+}
+
+const viewer = (state: PrismState, id: string): ViewerState =>
+  state.viewers.find((candidate) => candidate.id === id)!;
+const model = (value: object): string => JSON.stringify({ oecm: '1.0', ...value });
+
+describe('Prism', () => {
+  it('follows the model: missing, valid, changed, invalid and valid again', async () => {
+    const config = await testConfig();
+    const prism = await start(config);
+    const state = () => prism.store.state;
+    const missing = await until(state, ({ model }) => model.status === 'missing');
+    expect(missing.model.problems[0]!.message).toContain('oecm.yaml, oecm.yml or oecm.json');
+
+    await write(config.model, { 'oecm.json': model({ name: 'First', apis: ['b', 'a'] }) });
+    const first = await until(state, (now) => viewer(now, 'likec4').status === 'ready');
+    expect(first.model).toMatchObject({ status: 'valid', name: 'First', file: 'oecm.json' });
+    expect(viewer(first, 'swagger-ui')).toMatchObject({
+      status: 'ready',
+      entries: [
+        { label: 'a.openapi.yaml', path: '/exports/openapi/a.openapi.yaml' },
+        { label: 'b.openapi.yaml', path: '/exports/openapi/b.openapi.yaml' },
+      ],
+    });
+    expect(viewer(first, 'bpmn').status).toBe('empty');
+    expect(await readFile(join(prism.site('likec4')!, 'index.html'), 'utf8')).toBe('site of First');
+
+    await write(config.model, { 'oecm.json': model({ name: 'Second', apis: ['a'] }) });
+    await until(state, (now) => {
+      const site = viewer(now, 'likec4');
+      return site.status === 'ready' && site.revision !== viewer(first, 'likec4').revision;
+    });
+    expect(viewer(state(), 'swagger-ui').entries).toHaveLength(1);
+    expect(await readFile(join(prism.site('likec4')!, 'index.html'), 'utf8')).toBe(
+      'site of Second',
+    );
+
+    await write(config.model, { 'oecm.json': model({}) });
+    const invalid = await until(state, ({ model }) => model.status === 'invalid');
+    expect(invalid.model.problems).toEqual([
+      { severity: 'error', code: 'schema', message: 'name is missing', location: 'oecm.json:1:2' },
+    ]);
+    expect(viewer(invalid, 'swagger-ui')).toMatchObject({ status: 'ready' });
+    expect(await readFile(join(config.exports, 'oecm/oecm.json'), 'utf8')).toContain('Second');
+
+    await write(config.model, { 'oecm.json': model({ name: 'Second', apis: ['a'] }) });
+    const again = await until(state, ({ model, busy }) => model.status === 'valid' && !busy);
+    expect(viewer(again, 'likec4').status).toBe('ready');
+  });
+
+  it('keeps the viewers apart when an exporter or a site fails', async () => {
+    const config = await testConfig();
+    await write(config.model, { 'oecm.json': model({ name: 'Good', apis: ['a'] }) });
+    const prism = await start(config);
+    const state = () => prism.store.state;
+    await until(state, (now) => viewer(now, 'domain-map').status === 'ready');
+
+    await write(config.model, {
+      'oecm.json': model({ name: 'Unreadable', apis: ['a', 'b'], broken: true }),
+    });
+    const failed = await until(state, (now) => viewer(now, 'domain-map').status === 'failed');
+    expect(viewer(failed, 'domain-map')).toMatchObject({
+      message: 'This version is not supported',
+      entries: [{ path: '/viewers/domain-map/' }],
+    });
+    expect(await readFile(join(prism.site('domain-map')!, 'index.html'), 'utf8')).toBe(
+      'site of Good',
+    );
+    expect(viewer(failed, 'swagger-ui').entries).toHaveLength(2);
+    expect(failed.formats.find(({ id }) => id === 'sql')).toMatchObject({
+      files: [{ path: 'a.sql' }],
+      problems: [{ code: 'export-failed', message: 'no such type' }],
+    });
+  });
+
+  it('sends the lineage to Marquez when it answers, and again after every change', async () => {
+    const calls: string[] = [];
+    let answers = false;
+    const marquez = await listen(
+      createServer((request, response) => {
+        let body = '';
+        request.on('data', (chunk) => (body += chunk));
+        request.on('end', () => {
+          if (request.method !== 'GET')
+            calls.push(`${request.method} ${request.url} ${body && JSON.parse(body).job.name}`);
+          response.writeHead(answers ? 200 : 503).end('{}');
+        });
+      }),
+    );
+    const config = await testConfig({
+      MARQUEZ_URL: marquez,
+      MARQUEZ_API_URL: marquez,
+      MARQUEZ_ADDRESS: ':8082',
+    });
+    await write(config.model, { 'oecm.json': model({ name: 'First', jobs: ['load', 'clean'] }) });
+    const prism = await start(config);
+    const state = () => prism.store.state;
+    await until(state, ({ model }) => model.status === 'valid');
+    expect(viewer(state(), 'marquez').status).toBe('offline');
+    expect(calls).toEqual([]);
+
+    answers = true;
+    const sent = await until(state, (now) => viewer(now, 'marquez').status === 'ready');
+    expect(calls).toEqual([
+      'DELETE /api/v1/namespaces/n ',
+      'POST /api/v1/lineage load',
+      'POST /api/v1/lineage clean',
+    ]);
+    expect(viewer(sent, 'marquez')).toMatchObject({
+      address: ':8082',
+      entries: [{ path: '/lineage/job/n/clean' }, { path: '/lineage/job/n/load' }],
+    });
+
+    calls.length = 0;
+    await write(config.model, { 'oecm.json': model({ name: 'First', jobs: [] }) });
+    await until(state, (now) => viewer(now, 'marquez').status === 'empty');
+    expect(calls).toEqual(['DELETE /api/v1/namespaces/n ']);
+  });
+});
+
+describe('the HTTP server', () => {
+  it('serves the menu, the exports and the sites, and nothing next to them', async () => {
+    const config = await testConfig();
+    await write(config.portal, {
+      'index.html': 'menu',
+      'assets/menu.js': 'script',
+      'viewers/swagger-ui/index.html': 'swagger',
+    });
+    await write(config.model, { 'oecm.json': model({ name: 'First', apis: ['<b>'] }) });
+    const prism = await start(config);
+    await until(
+      () => prism.store.state,
+      (now) => viewer(now, 'likec4').status === 'ready',
+    );
+    const url = await listen(createHttpServer(prism, config));
+    const get = async (path: string, options?: RequestInit) => {
+      const response = await fetch(`${url}${path}`, { redirect: 'manual', ...options });
+      return { status: response.status, headers: response.headers, text: await response.text() };
+    };
+
+    for (const page of ['/', '/view/likec4', '/files/avro/orders/Order.avsc'])
+      expect(await get(page)).toMatchObject({ status: 200, text: 'menu' });
+    expect((await get('/assets/menu.js')).headers.get('cache-control')).toContain('immutable');
+    expect((await get('/assets/other.js')).status).toBe(404);
+    expect((await get('/viewers/swagger-ui')).headers.get('location')).toBe('/viewers/swagger-ui/');
+    expect((await get('/viewers/swagger-ui/?file=/exports/a')).text).toBe('swagger');
+    expect((await get('/viewers/likec4/')).text).toBe('site of First');
+    expect((await get('/viewers/domain-map/likec4/')).text).toBe('site of First');
+
+    const file = await get(`/exports/openapi/${encodeURIComponent('<b>.openapi.yaml')}?download`);
+    expect(file.text).toBe('openapi: <b>');
+    expect(file.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+    expect(file.headers.get('content-disposition')).toContain('%3Cb%3E.openapi.yaml');
+    const etag = file.headers.get('etag')!;
+    expect(
+      (await get('/exports/oecm/oecm.json', { headers: { 'if-none-match': 'x' } })).status,
+    ).toBe(200);
+    expect(
+      (await get('/exports/openapi/%3Cb%3E.openapi.yaml', { headers: { 'if-none-match': etag } }))
+        .status,
+    ).toBe(304);
+    for (const path of [
+      '/exports/.prism/records/oecm.json',
+      '/exports/oecm/..%2f.prism%2frecords%2foecm.json',
+      '/exports/oecm/missing.json',
+      '/viewers/likec4/..%2f..%2f..%2foecm%2foecm.json',
+      '/viewers/..%2findex.html/',
+      '/api/other',
+    ])
+      expect((await get(path)).status, path).toBe(404);
+    expect((await get('/%zz')).status).toBe(400);
+    expect((await get('/', { method: 'DELETE' })).status).toBe(405);
+  });
+
+  it('tells the state as it changes', async () => {
+    const config = await testConfig();
+    const prism = await start(config);
+    const url = await listen(createHttpServer(prism, config));
+    const response = await fetch(`${url}/api/events`);
+    const states: PrismState[] = [];
+    void (async () => {
+      let text = '';
+      for await (const chunk of response.body!.pipeThrough(new TextDecoderStream())) {
+        const events = (text + chunk).split('\n\n');
+        text = events.pop()!;
+        for (const event of events)
+          if (event.startsWith('data: ')) states.push(JSON.parse(event.slice(6)));
+      }
+    })().catch(() => {});
+    await until(
+      () => states.at(-1),
+      (state) => state?.model.status === 'missing',
+    );
+    await write(config.model, { 'oecm.json': model({ name: 'First' }) });
+    await until(
+      () => states.at(-1),
+      (state) => state?.model.name === 'First',
+    );
+    await until(
+      () => states.at(-1),
+      (state) => state?.busy === false,
+    );
+  });
+
+  it('answers only to its own names, and exports again only for its own pages', async () => {
+    const config = await testConfig();
+    const prism = await start(config);
+    await until(
+      () => prism.store.state,
+      ({ model }) => model.status === 'missing',
+    );
+    const url = await listen(createHttpServer(prism, config));
+    const { port } = new URL(url);
+    // fetch does not let a program set the host.
+    const { request } = await import('node:http');
+    const status = (headers: Record<string, string>, method = 'GET', path = '/api/state') =>
+      new Promise<number | undefined>((resolve, reject) => {
+        request({ host: '127.0.0.1', port, path, method, headers }, (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        })
+          .once('error', reject)
+          .end();
+      });
+    expect(await status({ host: `localhost:${port}` })).toBe(200);
+    expect(await status({ host: 'attacker.example.com' })).toBe(403);
+    const host = `localhost:${port}`;
+    expect(await status({ host }, 'POST', '/api/export')).toBe(403);
+    expect(
+      await status({ host, origin: 'http://attacker.example.com' }, 'POST', '/api/export'),
+    ).toBe(403);
+    expect(await status({ host, origin: `http://${host}` }, 'POST', '/api/export')).toBe(202);
+  });
+});

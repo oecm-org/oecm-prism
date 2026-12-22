@@ -1,0 +1,30 @@
+# Settings on top of those of the official image, which is the example app of the Backstage project:
+# https://github.com/backstage/backstage/blob/master/app-config.yaml. compose.yaml sets the
+# variables.
+
+app:
+  title: OECM catalog
+  baseUrl: ${BACKSTAGE_BASE_URL}
+
+organization:
+  name: OECM
+
+backend:
+  baseUrl: ${BACKSTAGE_BASE_URL}
+  cors:
+    origin: ${BACKSTAGE_BASE_URL}
+  csp:
+    # The menu shows Backstage in a frame.
+    frame-ancestors: ["'self'", 'http://localhost:*', 'http://127.0.0.1:*', '${PRISM_BASE_URL}']
+
+catalog:
+  # The model is the only source, so nothing is registered or changed here.
+  readonly: true
+  # How long a change of the export may take to show.
+  processingInterval: { seconds: 5 }
+  orphanStrategy: delete
+  rules:
+    - allow: [Component, API, Resource, System, Domain, Location, Group, User]
+  locations:
+    - type: file
+      target: /exports/backstage/catalog-info.yaml
