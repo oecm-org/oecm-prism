@@ -70,8 +70,10 @@ model directory ──► prism ──► /exports/<format>/ ──► viewers i
   changed are written, so a viewer notices only what concerns it.
 - **A model with errors** changes nothing: the viewers keep the last valid one, and the overview
   lists the errors with their file and line.
-- **A viewer that fails** does not hold up the others. DomainMap, for example, reads OECM 1.0 only,
-  so with a model of version 1.1 it and LikeC4 say so and the other viewers work.
+- **A viewer that fails** does not hold up the others. When DomainMap, for example,
+  cannot read a model, it and LikeC4 say why and the other viewers work.
+- **OECM 1.1** is read by every viewer. DomainMap and LikeC4 show such a model as they show one of
+  1.0, without what the version adds, such as AI resources.
 - **What Structurizr writes** next to its export is kept in the volume `structurizr`, such as the
   layout that you give a view for which the model turns off the automatic one.
 - **Backstage** asks you to enter as a guest once. It reads a new export within a few seconds; since
