@@ -40,8 +40,8 @@ For a program with a server, such as Structurizr.
    its export gets a volume of its own, like Structurizr.
 2. Add its setting to `Config` in [config.ts](../packages/server/src/config.ts): `<NAME>_URL` is
    where Prism reaches it, `<NAME>_ADDRESS` where the browser does.
-3. In the entry, `health` is a path that answers when the service is ready, and `refreshes` says
-   whether its open pages notice new exports by themselves.
+3. In the entry, `health` is a path that answers when the service is ready, `follows` says how its
+   open pages get to show a new export, and `delay` how long the service takes to read one.
 4. If the service does not read files, send it the export, as
    [marquez.ts](../packages/server/src/marquez.ts) does.
 

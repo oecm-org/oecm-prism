@@ -37,8 +37,10 @@ export interface ServiceViewer extends Common {
   /** The page that is opened, and the one that answers when the service is ready. */
   path: string;
   health: string;
-  /** Whether its open pages notice new exports by themselves. */
-  refreshes: boolean;
+  /** How its open pages get to show a new export; see ViewerState. */
+  follows: ViewerState['follows'];
+  /** How long it takes to read a new export at most, in milliseconds, if it cannot tell. */
+  delay?: number;
   /** What to do when it does not answer. */
   start: string;
 }
@@ -72,14 +74,15 @@ export const VIEWERS: readonly Viewer[] = [
     id: 'structurizr',
     kind: 'service',
     title: 'Structurizr',
-    summary: 'Draws the C4 views of the workspace and keeps the layout that you give them.',
+    summary:
+      'Draws the C4 views of the model, with the notation and the navigation of Structurizr.',
     area: 'Architecture',
     homepage: 'https://structurizr.com',
     formats: ['structurizr'],
     config: 'structurizr',
     path: '/workspace/1/diagrams',
     health: '/',
-    refreshes: true,
+    follows: 'itself',
     start: starts('structurizr'),
   },
   {
@@ -133,7 +136,7 @@ export const VIEWERS: readonly Viewer[] = [
     config: 'marquez',
     path: '/',
     health: '/healthcheck',
-    refreshes: false,
+    follows: 'reload',
     start: starts('marquez'),
   },
   {
@@ -145,9 +148,11 @@ export const VIEWERS: readonly Viewer[] = [
     homepage: 'https://backstage.io',
     formats: ['backstage'],
     config: 'backstage',
-    path: '/catalog?filters%5Bkind%5D=system&filters%5Buser%5D=all',
+    path: '/?filters%5Bkind%5D=component&filters%5Buser%5D=all',
     health: '/.backstage/health/v1/readiness',
-    refreshes: true,
+    follows: 'notice',
+    // It reads the catalog every five seconds or so (services/backstage/app-config.yaml).
+    delay: 9000,
     start: starts('backstage'),
   },
 ];
@@ -167,7 +172,7 @@ export function initialViewers(config: Config): ViewerState[] {
       address:
         viewer.kind === 'service' ? config[viewer.config]!.address : `/viewers/${viewer.id}/`,
       entries: [],
-      refreshes: viewer.kind === 'service' && viewer.refreshes,
+      follows: viewer.kind === 'service' ? viewer.follows : 'reload',
       revision: '',
     }),
   );

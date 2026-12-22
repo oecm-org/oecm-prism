@@ -98,11 +98,11 @@ function ViewerPage({ viewer, entry, formats, model, active }: Props) {
             <button
               type="button"
               className="button-icon"
-              title="Load again"
+              title="Reload"
               onClick={() => setLoads(loads + 1)}
             >
               <ReloadIcon />
-              <span className="hidden">Load again</span>
+              <span className="hidden">Reload</span>
             </button>
             <a
               className="button-icon"
@@ -140,24 +140,38 @@ function Frame({ viewer, address }: { viewer: ViewerState; address: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(viewer.revision);
   const [loads, setLoads] = useState(0);
-  const { revision, refreshes, kind } = viewer;
-  useEffect(() => {
-    if (revision === shown) return;
+  const { revision, follows, kind } = viewer;
+  const loadAgain = (): void => {
     setShown(revision);
-    if (refreshes) return;
+    setLoads((count) => count + 1);
+  };
+  useEffect(() => {
+    if (revision === shown || follows === 'notice') return;
+    setShown(revision);
+    if (follows === 'itself') return;
     // Loaded again in place, a page keeps its own position, such as the open view of LikeC4. The
     // page of a service is of another origin, which only a new frame can load again.
     if (kind === 'service') setLoads((count) => count + 1);
     else frame.current?.contentWindow?.location.reload();
-  }, [revision, shown, refreshes, kind]);
+  }, [revision, shown, follows, kind]);
   return (
-    <iframe
-      key={loads}
-      ref={frame}
-      src={address}
-      title={viewer.title}
-      allow="fullscreen; clipboard-write"
-    />
+    <>
+      {follows === 'notice' && revision !== shown && (
+        <div className="notice notice-action" role="status">
+          <span>The model changed. {viewer.title} shows the change on the next page you open.</span>
+          <button type="button" className="button" onClick={loadAgain}>
+            Load again
+          </button>
+        </div>
+      )}
+      <iframe
+        key={loads}
+        ref={frame}
+        src={address}
+        title={viewer.title}
+        allow="fullscreen; clipboard-write"
+      />
+    </>
   );
 }
 

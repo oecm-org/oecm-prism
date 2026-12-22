@@ -1,7 +1,7 @@
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
-import type { PrismState } from '../packages/server/src/state.ts';
+import type { PrismState, ViewerState } from '../packages/server/src/state.ts';
 import { MODEL } from '../playwright.config.ts';
 
 const EXAMPLE = resolve(
@@ -48,6 +48,15 @@ async function settled(page: Page, all = false): Promise<void> {
 const frame = (page: Page, title: string): FrameLocator =>
   page.frameLocator(`iframe[title="${title}"]`);
 
+/** Opens a viewer from the menu, and waits until it shows its part of the example. */
+async function open(page: Page, { id, title }: ViewerState): Promise<void> {
+  await page.getByRole('navigation', { name: 'Viewers' }).getByText(title).click();
+  await expect(page).toHaveURL(new RegExp(`/view/${id}$`));
+  // Backstage asks who is there, and remembers it for as long as the browser does.
+  if (id === 'backstage') await frame(page, title).getByRole('button', { name: 'Enter' }).click();
+  await expect(frame(page, title).getByText(VIEWERS[id]!.from).first(), id).toBeAttached();
+}
+
 let run = 0;
 let name = '';
 
@@ -64,13 +73,8 @@ test('opens every viewer from the menu', async ({ page }) => {
   await settled(page, true);
   await page.goto('/');
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-  const menu = page.getByRole('navigation', { name: 'Viewers' });
-  for (const { id, title, status } of (await state(page)).viewers) {
-    if (status === 'offline') continue;
-    await menu.getByRole('link', { name: title }).click();
-    await expect(page).toHaveURL(new RegExp(`/view/${id}$`));
-    await expect(frame(page, title).getByText(VIEWERS[id]!.from).first(), id).toBeAttached();
-  }
+  for (const viewer of (await state(page)).viewers)
+    if (viewer.status !== 'offline') await open(page, viewer);
 });
 
 test('shows a change of the model in every open viewer by itself', async ({ page }) => {
@@ -78,20 +82,24 @@ test('shows a change of the model in every open viewer by itself', async ({ page
   await page.goto('/');
   // The viewers stay loaded behind the one that is shown.
   const viewers = (await state(page)).viewers.filter(({ status }) => status !== 'offline');
-  for (const { id, title } of viewers) {
-    await page.getByRole('navigation', { name: 'Viewers' }).getByText(title).click();
-    await expect(frame(page, title).getByText(VIEWERS[id]!.from).first(), id).toBeAttached();
-  }
+  for (const viewer of viewers) await open(page, viewer);
   for (const { file, from, to } of Object.values(CHANGES)) {
     const before = await readFile(join(MODEL, file), 'utf8');
     expect(before).toContain(from);
     await writeFile(join(MODEL, file), before.replaceAll(from, to));
   }
   await Promise.all(
-    viewers.map(({ id, title }) =>
-      expect(frame(page, title).getByText(VIEWERS[id]!.to).first(), id).toBeAttached(),
-    ),
+    viewers
+      .filter(({ follows }) => follows !== 'notice')
+      .map(({ id, title }) =>
+        expect(frame(page, title).getByText(VIEWERS[id]!.to).first(), id).toBeAttached(),
+      ),
   );
+  for (const { id, title } of viewers.filter(({ follows }) => follows === 'notice')) {
+    await page.getByRole('navigation', { name: 'Viewers' }).getByText(title).click();
+    await page.getByRole('button', { name: 'Load again' }).click();
+    await expect(frame(page, title).getByText(VIEWERS[id]!.to).first(), id).toBeAttached();
+  }
 });
 
 test('lists the errors of a model, and keeps the viewers', async ({ page }) => {

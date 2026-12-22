@@ -16,6 +16,15 @@ backend:
   csp:
     # The menu shows Backstage in a frame.
     frame-ancestors: ["'self'", 'http://localhost:*', 'http://127.0.0.1:*', '${PRISM_BASE_URL}']
+    # Without a proxy in front, there is no HTTPS that the browser could upgrade to.
+    upgrade-insecure-requests: false
+
+auth:
+  providers:
+    # Like the other viewers, it asks for no password. The image runs in production mode, in which
+    # Backstage refuses guests unless this says otherwise.
+    guest:
+      dangerouslyAllowOutsideDevelopment: true
 
 catalog:
   # The model is the only source, so nothing is registered or changed here.

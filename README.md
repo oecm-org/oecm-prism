@@ -25,7 +25,7 @@ OECM_MODEL_DIR=/path/to/model docker compose up --build
 Edit the model while it runs. A saved change is exported within a few seconds; the LikeC4 page takes
 about ten.
 
-The first start downloads about 3 GB of images, mostly for Marquez and Backstage. To leave out the
+All images together take about 5 GB of disk, most of it for Marquez and Backstage. To leave out the
 viewers that need a server of their own, name what to start: `docker compose up prism`, or
 `docker compose up prism structurizr`. The menu shows the others as not running.
 
@@ -35,7 +35,7 @@ viewers that need a server of their own, name what to start: `docker compose up 
 | ----------------------------------------------------------------- | -------------------------------------------------------- | --------------------------- | ------------------------ |
 | [DomainMap](https://github.com/apostx/domain-map)                 | Domains, components, flows, contracts, data, deployments | `oecm`                      | prism                    |
 | [LikeC4](https://likec4.dev)                                      | C4 diagrams to zoom through                              | `oecm`, by way of DomainMap | prism                    |
-| [Structurizr](https://structurizr.com)                            | C4 views, with a layout that it keeps                    | `structurizr`               | structurizr              |
+| [Structurizr](https://structurizr.com)                            | The C4 views of the model                                | `structurizr`               | structurizr              |
 | [Swagger UI](https://github.com/swagger-api/swagger-ui)           | HTTP interfaces                                          | `openapi`, `documents`      | the browser              |
 | [AsyncAPI](https://github.com/asyncapi/asyncapi-react)            | Event-driven interfaces                                  | `asyncapi`, `documents`     | the browser              |
 | [GraphQL Voyager](https://github.com/graphql-kit/graphql-voyager) | GraphQL interfaces as a graph of types                   | `graphql`, `documents`      | the browser              |
@@ -72,10 +72,13 @@ model directory ──► prism ──► /exports/<format>/ ──► viewers i
   lists the errors with their file and line.
 - **A viewer that fails** does not hold up the others. DomainMap, for example, reads OECM 1.0 only,
   so with a model of version 1.1 it and LikeC4 say so and the other viewers work.
-- **The layout** that you give diagrams in Structurizr is kept in the volume `structurizr`.
+- **What Structurizr writes** next to its export is kept in the volume `structurizr`, such as the
+  layout that you give a view for which the model turns off the automatic one.
+- **Backstage** asks you to enter as a guest once. It reads a new export within a few seconds; since
+  loading its page again would lose your place, the menu then offers to do so.
 
 `docker compose down` keeps the volumes; `docker compose down --volumes` also removes them. All they
-hold can be exported again, except the layout in Structurizr.
+hold can be exported again, except a layout that you made in Structurizr.
 
 ## Settings
 

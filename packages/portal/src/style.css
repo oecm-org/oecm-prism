@@ -284,6 +284,11 @@ main {
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
+.notice-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .notice-error {
   background: var(--bad-surface);
 }

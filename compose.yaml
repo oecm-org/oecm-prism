@@ -46,7 +46,8 @@ services:
       - structurizr:/exports/structurizr
 
   structurizr:
-    image: structurizr/structurizr:${STRUCTURIZR_VERSION:-latest}
+    # Named by its digest: the latest one of October 2026, which the journeys ran with.
+    image: structurizr/structurizr@${STRUCTURIZR_DIGEST:-sha256:8aebde645a7cc8d3b9e1e774cd6d75a84ce45d74ae70eb783876182fe7db31a2}
     command: local
     restart: unless-stopped
     depends_on:
@@ -104,7 +105,7 @@ services:
       - marquez:/var/lib/postgresql/data
 
   backstage:
-    image: ghcr.io/backstage/backstage:${BACKSTAGE_VERSION:-1.55.2}
+    image: ghcr.io/backstage/backstage:1.55.2
     command:
       - node
       - packages/backend

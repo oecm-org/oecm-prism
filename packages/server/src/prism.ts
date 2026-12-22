@@ -26,6 +26,8 @@ export class Prism {
   readonly #sites = new Map<string, Latest<string>>();
   readonly #siteDirectories = new Map<string, string>();
   #siteCount = 0;
+  /** The services that still read a new export. */
+  readonly #delays = new Map<string, NodeJS.Timeout>();
   readonly #lineage: Latest<string>;
   /** Whether each service answered the last time. */
   readonly #online = new Map<string, boolean>();
@@ -58,6 +60,7 @@ export class Prism {
     this.#stop.abort();
     this.#watcher?.stop();
     clearTimeout(this.#healthTimer);
+    for (const delay of this.#delays.values()) clearTimeout(delay);
     this.#export.stop();
     this.#lineage.stop();
     for (const site of this.#sites.values()) site.stop();
@@ -184,11 +187,18 @@ export class Prism {
         this.#change(viewer.id, { entries });
         if (changed) this.#lineage.request(revision);
       } else {
-        this.#change(viewer.id, {
-          revision,
-          ...this.#serviceStatus(viewer, empty),
-          entries: empty ? [] : [{ label: viewer.title, path: viewer.path }],
-        });
+        const entries = empty ? [] : [{ label: viewer.title, path: viewer.path }];
+        const ready = { revision, ...this.#serviceStatus(viewer, empty) };
+        clearTimeout(this.#delays.get(viewer.id));
+        const changed = state.revision !== '' && state.revision !== revision;
+        if (viewer.delay === undefined || !changed || ready.status === 'offline') {
+          this.#change(viewer.id, { ...ready, entries });
+          continue;
+        }
+        this.#change(viewer.id, { status: 'updating', entries });
+        const finish = (): void =>
+          this.#change(viewer.id, { revision, ...this.#serviceStatus(viewer, empty) });
+        this.#delays.set(viewer.id, setTimeout(finish, viewer.delay));
       }
     }
   }

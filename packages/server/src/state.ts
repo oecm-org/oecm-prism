@@ -84,8 +84,13 @@ export interface ViewerState {
    */
   address: string;
   entries: ViewerEntry[];
-  /** Whether it notices new exports by itself, so that the menu does not have to load it again. */
-  refreshes: boolean;
+  /**
+   * How an open page of it gets to show a new export:
+   * - `itself`: it notices by itself;
+   * - `reload`: the menu loads it again;
+   * - `notice`: the menu offers to load it again, which would lose the place where the reader is.
+   */
+  follows: 'itself' | 'reload' | 'notice';
   /** Changes whenever what the viewer shows does. */
   revision: string;
 }
