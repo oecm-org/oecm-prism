@@ -101,7 +101,7 @@ export interface Part {
   homepage: string;
   /** The version in its package.json: that of its last release, also when it has newer changes. */
   version: string | undefined;
-  /** The commit, when the image says it. */
+  /** The commit, when it comes from a checkout. */
   revision: string | undefined;
 }
 

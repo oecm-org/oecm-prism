@@ -3,15 +3,26 @@
 # "docker compose up" starts all of them. To leave out the ones that need a server of their own,
 # name what to start: "docker compose up prism", or "docker compose up prism structurizr".
 #
-# This file and the directory of the model are all that is needed of this repository. It takes
-# Docker Compose 2.23.1 or newer. compose.build.yaml builds the image instead of loading it.
+# This file and the directory of the model are all that is needed: Docker takes the sources from
+# GitHub and builds the image from them.
 
 name: oecm-prism
 
 services:
   # The menu, the exports and the viewers that run in the browser.
   prism:
-    image: ${PRISM_IMAGE:-ghcr.io/apostx/oecm-prism:latest}
+    image: oecm-prism
+    build:
+      # Each version is a branch, a tag or a commit. The commit is kept for the overview.
+      context: ${OECM_PRISM:-https://github.com/apostx/oecm-prism.git?ref=${OECM_PRISM_VERSION:-main}&keep-git-dir=true}
+      additional_contexts:
+        oecm-tools: ${OECM_TOOLS:-https://github.com/apostx/oecm-tools.git?ref=${OECM_TOOLS_VERSION:-main}&keep-git-dir=true}
+        domain-map: ${DOMAIN_MAP:-https://github.com/apostx/domain-map.git?ref=${DOMAIN_MAP_VERSION:-main}&keep-git-dir=true}
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+      # To read the private repositories. It is not kept in the image.
+      secrets:
+        - GIT_AUTH_TOKEN
     init: true
     restart: unless-stopped
     ports:
@@ -175,6 +186,10 @@ configs:
         locations:
           - type: file
             target: /exports/backstage/catalog-info.yaml
+
+secrets:
+  GIT_AUTH_TOKEN:
+    environment: GIT_AUTH_TOKEN
 
 volumes:
   exports:

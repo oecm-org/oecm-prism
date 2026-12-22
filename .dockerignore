@@ -6,6 +6,9 @@
 !LICENSE
 !NOTICE
 !packages
+!.git/HEAD
+!.git/packed-refs
+!.git/refs/heads
 **/node_modules
 **/dist
 **/test

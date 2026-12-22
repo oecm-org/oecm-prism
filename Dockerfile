@@ -1,23 +1,15 @@
 # syntax=docker/dockerfile:1
 
 # The menu, the exporters of oecm-tools and the viewers that need no server of their own. The
-# checkouts of oecm-tools and domain-map come in as the build contexts "oecm-tools" and
-# "domain-map", which compose.build.yaml and the workflow that publishes the image set.
-#
-# Everything is built on the platform of the builder, also for another one: npm is told which
-# native packages to install, and the last stage only copies. So no emulation is needed.
+# sources of oecm-tools and domain-map come in as the build contexts "oecm-tools" and "domain-map",
+# which compose.yaml sets.
 
 ARG NODE_IMAGE=node:24-bookworm-slim
 
-FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
+FROM ${NODE_IMAGE} AS build
 ENV npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false
 
-FROM build AS target
-ARG TARGETARCH
-# npm names amd64 as Node.js does. With --prefix, it does not read the global settings, but the user's.
-RUN npm config set --location=user os=linux libc=glibc cpu="$(echo "$TARGETARCH" | sed s/amd64/x64/)"
-
-FROM target AS tools
+FROM build AS tools
 WORKDIR /opt/oecm-tools
 COPY --from=oecm-tools package.json package-lock.json LICENSE NOTICE ./
 COPY --from=oecm-tools --exclude=**/node_modules --exclude=**/test packages packages
@@ -31,7 +23,7 @@ COPY --from=domain-map --exclude=**/node_modules --exclude=**/dist --exclude=**/
 COPY --from=domain-map examples examples
 RUN npm ci --ignore-scripts && npm run viewer:build
 
-FROM target AS map
+FROM build AS map
 WORKDIR /opt/domain-map
 COPY --from=domain-map tools/likec4/package.json tools/likec4/package-lock.json tools/likec4/
 RUN npm ci --prefix tools/likec4 --ignore-scripts
@@ -47,14 +39,17 @@ COPY package.json package-lock.json tsconfig.json ./
 COPY packages packages
 RUN npm ci --ignore-scripts && npm run build
 
-# New volumes take over these modes. Structurizr runs as another user, and writes the layout of its
-# diagrams next to the workspace that is exported for it.
-FROM build AS directories
-RUN mkdir -p /new/model /new/exports/structurizr && chmod 1777 /new/exports/structurizr
+# What names the commit of each source, for the overview. The patterns match nothing in a source that
+# has none of it, such as a git repository without "keep-git-dir".
+FROM scratch AS commits
+COPY .gi[t]/HEAD .gi[t]/packed-refs /oecm-prism/.git/
+COPY .gi[t]/refs/heads /oecm-prism/.git/refs/heads/
+COPY --from=oecm-tools .gi[t]/HEAD .gi[t]/packed-refs /oecm-tools/.git/
+COPY --from=oecm-tools .gi[t]/refs/heads /oecm-tools/.git/refs/heads/
+COPY --from=domain-map .gi[t]/HEAD .gi[t]/packed-refs /domain-map/.git/
+COPY --from=domain-map .gi[t]/refs/heads /domain-map/.git/refs/heads/
 
 FROM ${NODE_IMAGE}
-LABEL org.opencontainers.image.source=https://github.com/apostx/oecm-prism \
-      org.opencontainers.image.description="Every viewer of an OECM model behind one menu"
 WORKDIR /opt/oecm-prism
 ENV NODE_ENV=production \
     PRISM_LISTEN=0.0.0.0 \
@@ -70,12 +65,12 @@ COPY packages/server packages/server
 COPY --from=portal /opt/oecm-prism/packages/portal/dist packages/portal/dist
 # Shown when there is no other model: the default of the server is a directory next to it.
 COPY --from=tools /opt/oecm-tools/packages/specification/examples/platform model
-COPY --from=directories --chown=node:node /new/ /
-# The commits that the image is built from, for the overview.
-ARG PRISM_REVISION= OECM_TOOLS_REVISION= DOMAIN_MAP_REVISION=
-ENV PRISM_REVISION=$PRISM_REVISION \
-    OECM_TOOLS_REVISION=$OECM_TOOLS_REVISION \
-    DOMAIN_MAP_REVISION=$DOMAIN_MAP_REVISION
+COPY --from=commits / /opt/
+# New volumes take over these owners and modes. Structurizr runs as another user, and writes the
+# layout of its diagrams next to the workspace that is exported for it.
+RUN mkdir -p /model /exports/structurizr \
+  && chown -R node:node /exports \
+  && chmod 1777 /exports/structurizr
 USER node
 VOLUME /exports
 EXPOSE 8080

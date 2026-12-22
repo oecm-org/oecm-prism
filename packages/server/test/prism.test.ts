@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import type { Config } from '../src/config.ts';
 import { createHttpServer } from '../src/http.ts';
+import { readParts } from '../src/parts.ts';
 import { Prism } from '../src/prism.ts';
 import type { PrismState, ViewerState } from '../src/state.ts';
 import { testConfig, until, write } from './helpers.ts';
@@ -74,17 +75,27 @@ describe('Prism', () => {
   });
 
   it('says which versions it runs with, as far as they are known', async () => {
-    const prism = await start(await testConfig({ OECM_TOOLS_REVISION: '0123abc' }));
-    expect(prism.store.state.parts).toEqual([
-      expect.objectContaining({ name: 'oecm-prism', version: expect.stringMatching(/^\d/) }),
-      {
-        name: 'oecm-tools',
-        homepage: 'https://github.com/apostx/oecm-tools',
-        version: '1.2.3',
-        revision: '0123abc',
-      },
-      expect.objectContaining({ name: 'domain-map', version: undefined, revision: undefined }),
-    ]);
+    const config = await testConfig();
+    const [prism, tools, domainMap] = await readParts(config);
+    expect(prism).toMatchObject({ name: 'oecm-prism', version: expect.stringMatching(/^\d/) });
+    expect(tools).toEqual({
+      name: 'oecm-tools',
+      homepage: 'https://github.com/apostx/oecm-tools',
+      version: '1.2.3',
+      revision: '0123abcd'.repeat(5),
+    });
+    expect(domainMap).toMatchObject({ version: undefined, revision: undefined });
+    expect((await start(config)).store.state.parts).toEqual([prism, tools, domainMap]);
+
+    // After "git gc" a branch is in one file with the others, and a checked out tag is a commit.
+    const commit = 'ab'.repeat(20);
+    await write(config.domainMap, {
+      '.git/HEAD': 'ref: refs/heads/main\n',
+      '.git/packed-refs': `# pack-refs with: peeled\n${'cd'.repeat(20)} refs/heads/not/main\n${commit} refs/heads/main\n`,
+    });
+    expect((await readParts(config))[2]!.revision).toBe(commit);
+    await write(config.domainMap, { '.git/HEAD': `${'ef'.repeat(20)}\n` });
+    expect((await readParts(config))[2]!.revision).toBe('ef'.repeat(20));
   });
 
   it('keeps the viewers apart when an exporter or a site fails', async () => {

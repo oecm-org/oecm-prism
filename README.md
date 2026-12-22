@@ -7,29 +7,27 @@ exports the model again for each viewer and the open pages follow.
 
 ## Start
 
-You need Docker with Compose 2.23.1 or newer, the file [compose.yaml](compose.yaml) in a directory of
-its own, and the directory with your model. Everything else is in the images.
+You need Docker, the file [compose.yaml](compose.yaml) in a directory of its own, and your model.
+Docker takes everything else from GitHub and builds it.
 
-The image of Prism is private. Log in once, with your GitHub name and a
-[token](https://github.com/settings/tokens/new?scopes=read:packages&description=OECM%20Prism) that
-has only the scope `read:packages`, in place of the password:
+1. DomainMap and Prism are private repositories, so Docker needs a token that can read them. Make a
+   [fine-grained token](https://github.com/settings/personal-access-tokens/new) with access to only
+   the repositories `domain-map` and `oecm-prism`, and the permission **Contents: Read-only**.
+2. Next to compose.yaml, make a file `.env` with the token and the directory of the model. Keep it to
+   yourself. [.env.example](.env.example) lists the other settings.
 
-```sh
-docker login ghcr.io
-```
+   ```sh
+   GIT_AUTH_TOKEN=github_pat_...
+   OECM_MODEL_DIR=/path/to/model
+   ```
 
-Name the directory of the model in a file `.env` next to compose.yaml. [.env.example](.env.example)
-lists the other settings.
+3. Start it, and open <http://localhost:8080>. The first time takes some minutes.
 
-```sh
-OECM_MODEL_DIR=/path/to/model
-```
+   ```sh
+   docker compose up --build
+   ```
 
-```sh
-docker compose up
-```
-
-Then open <http://localhost:8080>. Without `OECM_MODEL_DIR`, it shows an example model.
+Without `OECM_MODEL_DIR`, it shows an example model.
 
 Edit the model while it runs. A saved change is exported within a few seconds; the LikeC4 page takes
 about ten.
@@ -38,19 +36,22 @@ All images together take about 5 GB of disk, most of it for Marquez and Backstag
 viewers that need a server of their own, name what to start: `docker compose up prism`, or
 `docker compose up prism structurizr`. The menu shows the others as not running.
 
-## Update
+## Versions
 
-```sh
-docker compose pull
-```
+DomainMap changes often, so Prism does not fix its version. You choose when it changes:
 
-```sh
-docker compose up
-```
+- `docker compose up` runs the image that was built last, whatever changed in the meantime.
+- `docker compose up --build` takes the newest version of everything. When that fails to build, the
+  image before stays.
+- To go back, or to stay on one version also when building, name it in `.env`: a tag, a branch or the
+  full ID of a commit.
 
-The image is built again after every change of Prism, and every night when DomainMap or oecm-tools
-has changed. The overview shows at its end which commits of the three are in the one that runs.
-[Publishing the image](docs/publishing.md) has the details, also how to go back to an earlier one.
+  ```sh
+  DOMAIN_MAP_VERSION=main
+  ```
+
+`OECM_TOOLS_VERSION` and `OECM_PRISM_VERSION` do the same for the other two. The overview shows at its
+end which commits run.
 
 ## Viewers
 
@@ -138,23 +139,21 @@ npm run test:e2e        # browser journeys on the example model; needs Chromium 
 npm run format
 ```
 
-This needs checkouts of [oecm-tools](https://github.com/apostx/oecm-tools) and
-[domain-map](https://github.com/apostx/domain-map) next to this one, with their dependencies, and
-for domain-map also `npm run viewer:build` and `npm run likec4:install`. The viewers with a server of their own are
+Without Docker, checkouts of oecm-tools and domain-map are needed next to this one, with their
+dependencies, and for domain-map also `npm run viewer:build` and `npm run likec4:install`. The viewers with a server of their own are
 then left out, unless `STRUCTURIZR_URL` and the like name one ([config.ts](packages/server/src/config.ts)).
 
-[compose.build.yaml](compose.build.yaml) builds the image from the three checkouts, instead of
-loading the published one:
+`OECM_PRISM`, `OECM_TOOLS` and `DOMAIN_MAP` build the image from another source, such as a directory:
 
 ```sh
-docker compose -f compose.yaml -f compose.build.yaml up --build
+OECM_PRISM=. OECM_TOOLS=../oecm-tools DOMAIN_MAP=../domain-map docker compose up --build
 ```
 
 The journeys also run against the services of Compose, on a copy of a model that they may change:
 
 ```sh
 mkdir -p .prism/e2e/model
-OECM_MODEL_DIR=.prism/e2e/model docker compose -f compose.yaml -f compose.build.yaml up --build --detach
+OECM_PRISM=. OECM_MODEL_DIR=.prism/e2e/model docker compose up --build --detach
 PRISM_URL=http://localhost:8080 npm run test:e2e
 ```
 

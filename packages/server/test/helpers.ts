@@ -54,6 +54,8 @@ export async function fakeTools(directory: string): Promise<string> {
         }),
       };`,
     'package.json': '{"type":"module","version":"1.2.3"}',
+    '.git/HEAD': 'ref: refs/heads/feat/new\n',
+    '.git/refs/heads/feat/new': `${'0123abcd'.repeat(5)}\n`,
     'packages/core/package.json': '{"type":"module"}',
     'packages/export/package.json': '{"type":"module"}',
   });
