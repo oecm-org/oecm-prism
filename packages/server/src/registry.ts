@@ -37,6 +37,8 @@ export interface FileViewer extends Common {
 /** What a service is sent that reads no files. */
 export interface Delivery {
   config: Config;
+  /** The id of the model among those to choose from. */
+  model: string;
   /** The name of the model. */
   name: string;
   /** The files of its formats. */

@@ -115,13 +115,15 @@ your browser ──► gateway ──► prism, structurizr, archipulse, marquez
 - **What Structurizr writes** next to its export is kept in the volume `structurizr`, such as the
   layout that you give a view for which the model turns off the automatic one.
 - **ArchiPulse** gets each export as a new workspace, which takes the place of the one before, as an
-  import by itself removes nothing. So what you save in it, such as a view, is gone with the next
-  change of the model. The gateway signs in for you, as a user that can only read.
+  import by itself removes nothing. The views that you save in it are taken along, for each model its
+  own. They are all that you can change there: the gateway signs in for you, and passes on nothing
+  else.
 - **Backstage** asks you to enter as a guest once. It reads a new export within a few seconds; since
   loading its page again would lose your place, its header then offers to do so.
 
 `docker compose down` keeps the volumes; `docker compose down --volumes` also removes them. All they
-hold can be exported again, except a layout that you made in Structurizr.
+hold can be exported again, except a layout that you made in Structurizr and the views that you saved
+in ArchiPulse.
 
 ## What stays on your computer
 
@@ -132,8 +134,8 @@ in both places where they run:
   your computer, and not to its other programs. Only `gateway` can be reached from your computer. It
   leads each port to one viewer, and holds nothing of the model.
 - **The browser** gets a policy with every page: load from and send to only the server that the page
-  came from. Fonts and pictures from the internet are missing for that reason, such as the font of
-  Marquez, and Swagger UI cannot call the interfaces that it shows.
+  came from. So Swagger UI cannot call the interfaces that it shows, and a picture that a text of the
+  model names is missing. The fonts of the viewers are in the images.
 - **Other websites** cannot read the model through your browser: Prism and the viewers answer only
   under their own names.
 

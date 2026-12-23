@@ -12,9 +12,9 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { signIn } from './archipulse.ts';
+import { maySend, signIn } from './archipulse.ts';
 import { ConfigError, readAccount, type Account } from './config.ts';
-import { closedPolicy, hostAllowed } from './policy.ts';
+import { closedPolicy, hostAllowed, sameOrigin } from './policy.ts';
 
 export interface Route {
   port: number;
@@ -25,6 +25,8 @@ export interface Route {
   /** Whom everyone is to the service, when it is ArchiPulse and wants to know. */
   account?: Account;
 }
+
+const READS = ['GET', 'HEAD'];
 
 /** Headers that belong to one connection, and not to the message that is passed on. */
 const HOP_BY_HOP = ['connection', 'keep-alive', 'proxy-connection', 'te', 'trailer', 'upgrade'];
@@ -93,6 +95,15 @@ export function createGateway(route: Route, allowedHosts: readonly string[]): Se
         403,
         'This server does not answer to that name; PRISM_HOSTS sets which',
       );
+    if (account !== undefined && !READS.includes(request.method!)) {
+      if (!maySend(request.url!) || !sameOrigin(request, request.headers.host!)) {
+        // The answer of ArchiPulse itself, which its pages explain.
+        response
+          .writeHead(403, { 'content-type': 'application/json' })
+          .end('{"error":"forbidden"}');
+        return;
+      }
+    }
     const headers = await headersOf(request);
     if (response.destroyed) return;
     const upstream = send({ ...options(request), headers }, (answer) => {

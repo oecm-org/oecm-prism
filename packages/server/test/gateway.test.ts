@@ -26,10 +26,10 @@ async function gateway(service: RequestListener, closes = true) {
 /** A request with headers that fetch does not let a program set. */
 function ask(
   port: number,
-  { host = 'localhost', path = '/', method = 'GET', body = '', cookie = '' } = {},
+  { host = 'localhost', path = '/', method = 'GET', body = '', cookie = '', origin = '' } = {},
 ): Promise<{ status: number; headers: IncomingMessage['headers']; text: string }> {
   return new Promise((resolve, reject) => {
-    const headers = { host, ...(cookie === '' ? {} : { cookie }) };
+    const headers = { host, ...(cookie && { cookie }), ...(origin && { origin }) };
     request({ host: '127.0.0.1', port, path, method, headers }, (response) => {
       let text = '';
       response.setEncoding('utf8').on('data', (chunk: string) => (text += chunk));
@@ -179,6 +179,18 @@ describe('the gateway', () => {
     expect(forged.headers['set-cookie']).toBeUndefined();
     // The page itself, loaded again.
     expect((await ask(port)).text).toBe('session=2');
+
+    // Of what the pages send, only a view that is saved gets there.
+    const views = '/api/v1/workspaces/w1/saved-views';
+    const change = async (path: string, method = 'POST', origin = 'http://localhost') =>
+      (await ask(port, { path, method, origin })).status;
+    expect(await change(views)).toBe(200);
+    expect(await change(`${views}/v1`, 'DELETE')).toBe(200);
+    expect(await change(views, 'POST', 'http://other.example.com')).toBe(403);
+    expect(await change(views, 'POST', '')).toBe(403);
+    expect(await change('/api/v1/workspaces/w1', 'DELETE')).toBe(403);
+    expect(await change('/api/v1/workspaces/w1/import')).toBe(403);
+    expect(await change('/api/v1/workspaces/w1/saved-views/../import')).toBe(403);
 
     works = false;
     expect((await ask(port)).status).toBe(502);

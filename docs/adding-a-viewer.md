@@ -53,7 +53,8 @@ For a program with a server, such as Structurizr.
    [archipulse.ts](../packages/server/src/archipulse.ts) do.
 
 If the service asks for a password, have the gateway sign in, so that nobody else has to.
-`GATEWAY_ACCOUNTS` does so for ArchiPulse, with a user that can only read.
+`GATEWAY_ACCOUNTS` does so for ArchiPulse, and of what its pages send, the gateway passes on only the
+views that are saved.
 
 The page is shown in a frame. A service that forbids that with `X-Frame-Options` or
 `frame-ancestors` has to be configured to allow it.
@@ -61,6 +62,7 @@ The page is shown in a frame. A service that forbids that with `X-Frame-Options`
 The gateway gives the pages of the service a policy, by which they load from and send to only the
 service itself ([policy.ts](../packages/server/src/policy.ts)). A service that gets scripts from
 elsewhere, or that calls a server on another port, does not work until it has them at its own address.
+Fonts from elsewhere go into its image, as those of Marquez do in the [Dockerfile](../Dockerfile).
 
 ## Checks
 

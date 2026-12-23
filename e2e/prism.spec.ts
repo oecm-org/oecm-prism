@@ -3,7 +3,7 @@ import { cp, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
-import { expect, test, type FrameLocator, type Page, type Request } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import type { PrismState, ViewerState } from '../packages/server/src/state.ts';
 import { MODEL } from '../playwright.config.ts';
 
@@ -106,10 +106,10 @@ test('keeps what the viewers show in the browser', async ({ page }) => {
   await once(other.listen(0, '127.0.0.1'), 'listening');
   const address = `http://127.0.0.1:${(other.address() as AddressInfo).port}`;
   // What the viewers ask of other servers by themselves, such as a font.
-  const asked: Request[] = [];
+  const asked: string[] = [];
   page.on('request', (request) => {
     const { protocol, hostname } = new URL(request.url());
-    if (/^(http|ws)/.test(protocol) && hostname !== 'localhost') asked.push(request);
+    if (/^(http|ws)/.test(protocol) && hostname !== 'localhost') asked.push(request.url());
   });
 
   await page.goto('/');
@@ -135,11 +135,8 @@ test('keeps what the viewers show in the browser', async ({ page }) => {
   // Without a policy, a request does arrive.
   await (await page.context().newPage()).goto(`${address}/check`);
   expect(reached.filter((request) => !request.includes('favicon'))).toEqual(['GET /check']);
-  expect(
-    asked
-      .filter((request) => request.failure()?.errorText !== 'csp')
-      .map((request) => request.url()),
-  ).toEqual([]);
+  // The viewers did not even try, since they have all that they need.
+  expect(asked.filter((url) => !url.startsWith(address))).toEqual([]);
   other.close();
 });
 
@@ -254,6 +251,39 @@ test('shows a change of the model in every open viewer by itself', async ({ page
     await page.getByRole('button', { name: 'Load again' }).click();
     await expect(frame(page, title).getByText(VIEWERS[id]!.to).first(), id).toBeAttached();
   }
+});
+
+test('keeps the views that are saved in ArchiPulse', async ({ page }) => {
+  await settled(page, true);
+  const archipulse = (await state(page)).viewers.find(({ id }) => id === 'archipulse');
+  test.skip(archipulse?.status !== 'ready', 'ArchiPulse does not run');
+  await page.goto('/view/archipulse');
+  const content = frame(page, 'ArchiPulse');
+  const button = (name: string) => content.getByRole('button', { name });
+  const { file, from, to } = CHANGES.component;
+  // An application that is chosen is listed once more, with a button that lets it go.
+  const chosen = (application: string) =>
+    content
+      .getByText(application, { exact: true })
+      .locator('xpath=..')
+      .filter({ hasText: '×' })
+      .first();
+  await button('Dependency Graph').click();
+  await button(from).click();
+  await expect(chosen(from)).toBeVisible();
+  const view = `Around orders ${Date.now()}`;
+  await button('Save view').click();
+  await content.getByLabel('Name').fill(view);
+  await content.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(content.getByRole('heading', { name: view })).toBeVisible();
+
+  // A change of the model gives ArchiPulse a new workspace.
+  const before = await readFile(join(MODEL, file), 'utf8');
+  await writeFile(join(MODEL, file), before.replaceAll(from, to));
+  await expect(content.getByText(to).first()).toBeVisible();
+  await button('Saved Views').click();
+  await content.getByText(view).click();
+  await expect(chosen(to)).toBeVisible();
 });
 
 test('lists the errors of a model, and keeps the viewers', async ({ page }) => {

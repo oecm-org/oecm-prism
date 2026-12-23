@@ -320,6 +320,7 @@ export class Prism {
       );
       const entries = await opens({
         config: this.#config,
+        model: source!.id,
         name: this.#name,
         contents,
         records: join(this.#work, 'records'),

@@ -33,11 +33,24 @@ RUN npm ci --omit=dev --ignore-scripts --workspace @domain-map/cli
 COPY --from=domain-map --exclude=**/node_modules tools/likec4 tools/likec4
 COPY --from=domain-map-viewer /opt/domain-map/packages/viewer/dist packages/viewer/dist
 
-FROM build AS portal
+FROM build AS prism
 WORKDIR /opt/oecm-prism
 COPY package.json package-lock.json tsconfig.json ./
 COPY packages packages
-RUN npm ci --ignore-scripts && npm run build
+RUN npm ci --ignore-scripts
+
+FROM prism AS portal
+RUN npm run build
+
+# An image of its own: Marquez with the fonts that its page would get from the internet, which the
+# browser does not let it.
+FROM marquezproject/marquez-web:0.50.0 AS marquez
+COPY --from=prism /opt/oecm-prism/packages/marquez/fonts.css dist/fonts/
+COPY --from=prism /opt/oecm-prism/node_modules/@fontsource dist/fonts
+RUN sed -i -E \
+    -e 's#<link [^>]*https://fonts\.[^>]*>##g' \
+    -e 's#</head>#<link href="fonts/fonts.css" rel="stylesheet"></head>#' dist/index.html \
+  && ! grep -q https:// dist/index.html
 
 # What names the commit of each source, for the overview. The patterns match nothing in a source that
 # has none of it, such as a git repository without "keep-git-dir".

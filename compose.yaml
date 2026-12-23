@@ -38,7 +38,8 @@ services:
         8082=http://marquez:3000
         8083=http://backstage:7007
         8084=http://archipulse:8080
-      # ArchiPulse shows nothing without an account. This one can only read, so nobody is asked for it.
+      # ArchiPulse shows nothing without an account. With this one, the gateway passes no change on but
+      # that of a saved view, so nobody is asked for it.
       GATEWAY_ACCOUNTS: 8084=reader:reader
       PRISM_HOSTS: ${PRISM_HOSTS:-}
     healthcheck:
@@ -48,8 +49,8 @@ services:
   # The portal, the exports and the viewers that run in the browser.
   prism:
     image: oecm-prism
-    build:
-      # Each version is a branch, a tag or a commit. The commit is kept for the overview.
+    # Each version is a branch, a tag or a commit. The commit is kept for the overview.
+    build: &build
       context: ${OECM_PRISM:-https://github.com/apostx/oecm-prism.git?ref=${OECM_PRISM_VERSION:-main}&keep-git-dir=true}
       additional_contexts:
         oecm-tools: ${OECM_TOOLS:-https://github.com/apostx/oecm-tools.git?ref=${OECM_TOOLS_VERSION:-main}&keep-git-dir=true}
@@ -82,7 +83,7 @@ services:
       BACKSTAGE_ADDRESS: ${BACKSTAGE_ADDRESS:-http://localhost:${BACKSTAGE_PORT:-8083}}
       ARCHIPULSE_URL: http://archipulse:8080
       ARCHIPULSE_ADDRESS: ${ARCHIPULSE_ADDRESS:-:${ARCHIPULSE_PORT:-8084}}
-      # The account that sends the model, and who may read it.
+      # The account that sends the model, and the one of the gateway.
       ARCHIPULSE_ACCOUNT: prism:prism
       ARCHIPULSE_READER: reader
     volumes:
@@ -164,7 +165,11 @@ services:
       - archipulse:/var/lib/postgresql/data
 
   marquez:
-    image: marquezproject/marquez-web:0.50.0
+    # The image of its project, version 0.50.0, with the fonts that its page would get from Google.
+    image: oecm-prism-marquez
+    build:
+      <<: *build
+      target: marquez
     restart: unless-stopped
     depends_on:
       - marquez-api

@@ -5,7 +5,7 @@ import { stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import type { Config } from './config.ts';
-import { closedPolicy, hostAllowed } from './policy.ts';
+import { closedPolicy, hostAllowed, sameOrigin } from './policy.ts';
 import type { Prism } from './prism.ts';
 import { SITES } from './sites.ts';
 
@@ -140,11 +140,6 @@ function frameSources(config: Config, host: string): string[] {
     // The browser also takes "http:" for the same name and port with HTTPS.
     return [address.startsWith(':') ? `http://${name}${address}` : new URL(address).origin];
   });
-}
-
-function sameOrigin(request: IncomingMessage, host: string): boolean {
-  const { origin } = request.headers;
-  return origin !== undefined && URL.canParse(origin) && new URL(origin).host === host;
 }
 
 async function sendFile(
