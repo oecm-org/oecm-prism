@@ -22,7 +22,8 @@ export async function write(directory: string, files: Record<string, string>): P
 
 /**
  * Stands in for the checkout of oecm-tools: a model is valid when it has a name, and it is exported
- * as itself, as an OpenAPI file for each interface, as lineage, and as a DBML file for each store.
+ * as itself, as an OpenAPI file for each interface, as lineage, as a DBML file for each store, and as
+ * the ArchiMate elements that it lists.
  * export-worker.test.ts runs the real one.
  */
 export async function fakeTools(directory: string): Promise<string> {
@@ -50,6 +51,8 @@ export async function fakeTools(directory: string): Promise<string> {
           apis.map((name) => ({ path: name + '.openapi.yaml', content: 'openapi: ' + name }))),
         openlineage: format('openlineage', ({ jobs = [] }) =>
           [{ path: 'openlineage.json', content: JSON.stringify(jobs.map((name) => ({ job: { namespace: 'n', name } }))) }]),
+        archimate: format('archimate', ({ elements = [] }) =>
+          [{ path: 'model.xml', content: elements.map((name) => '<element name="' + name + '"/>').join('') }]),
         dbml: format('dbml', ({ stores = {} }) =>
           Object.entries(stores).map(([name, content]) => ({ path: name + '.dbml', content }))),
         sql: format('sql', ({ broken }) => {

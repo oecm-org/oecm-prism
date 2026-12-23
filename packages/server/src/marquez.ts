@@ -1,14 +1,15 @@
 // Sends the OpenLineage export to Marquez, which has no way to read files by itself.
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import type { Delivery } from './registry.ts';
 import type { ViewerEntry } from './state.ts';
 
 interface Dataset {
   namespace: string;
   name: string;
 }
-export interface LineageEvent {
+interface LineageEvent {
   job?: { namespace: string; name: string };
   dataset?: Dataset;
   inputs?: Dataset[];
@@ -16,15 +17,18 @@ export interface LineageEvent {
 }
 
 /**
- * Makes Marquez show exactly `events`. Events only ever add to Marquez, so the namespaces that were
- * sent before are deleted first; those of others in the same Marquez stay.
+ * Makes Marquez show exactly the exported events. Events only ever add to Marquez, so the namespaces
+ * that were sent before are deleted first; those of others in the same Marquez stay.
  */
-export async function sendLineage(
-  api: string,
-  events: LineageEvent[],
-  record: string,
-  signal: AbortSignal,
-): Promise<void> {
+export async function sendLineage({
+  config,
+  contents,
+  records,
+  signal,
+}: Delivery): Promise<ViewerEntry[]> {
+  const { api } = config.marquez!;
+  const events = contents.flatMap((content) => JSON.parse(content) as LineageEvent[]);
+  const record = join(records, 'marquez.namespaces.json');
   const namespaces = namespacesOf(events);
   const before = await readNamespaces(record);
   await mkdir(dirname(record), { recursive: true });
@@ -34,10 +38,11 @@ export async function sendLineage(
   // One after the other: an event may refer to a dataset that an earlier one describes.
   for (const event of events) await call(api, 'POST', '/api/v1/lineage', signal, [], event);
   await writeFile(record, JSON.stringify(namespaces));
+  return lineageEntries(events);
 }
 
 /** The pages of Marquez that show the graph around each job, or each dataset without jobs. */
-export function lineageEntries(events: LineageEvent[]): ViewerEntry[] {
+function lineageEntries(events: LineageEvent[]): ViewerEntry[] {
   const entries = (kind: string, items: Array<Dataset | undefined>): ViewerEntry[] =>
     items
       .filter((item) => item !== undefined)

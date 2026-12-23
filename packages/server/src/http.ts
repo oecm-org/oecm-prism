@@ -5,7 +5,7 @@ import { stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import type { Config } from './config.ts';
-import { closedPolicy, hostAllowed } from './policy.ts';
+import { closedPolicy, hostAllowed, sameOrigin } from './policy.ts';
 import type { Prism } from './prism.ts';
 import { SITES } from './sites.ts';
 
@@ -130,20 +130,16 @@ async function handle(
 }
 
 /** The servers that the portal shows in frames, as the browser that asked for `host` reaches them. */
-function frameSources({ structurizr, backstage, marquez }: Config, host: string): string[] {
+function frameSources(config: Config, host: string): string[] {
   // A policy cannot name an IPv6 address.
   const name = host.startsWith('[') ? '*' : host.replace(/:\d+$/, '');
-  return [structurizr, backstage, marquez].flatMap((service) => {
+  const { structurizr, archipulse, backstage, marquez } = config;
+  return [structurizr, archipulse, backstage, marquez].flatMap((service) => {
     if (service === undefined) return [];
     const { address } = service;
     // The browser also takes "http:" for the same name and port with HTTPS.
     return [address.startsWith(':') ? `http://${name}${address}` : new URL(address).origin];
   });
-}
-
-function sameOrigin(request: IncomingMessage, host: string): boolean {
-  const { origin } = request.headers;
-  return origin !== undefined && URL.canParse(origin) && new URL(origin).host === host;
 }
 
 async function sendFile(

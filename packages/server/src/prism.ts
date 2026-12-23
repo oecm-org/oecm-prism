@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import type { Config } from './config.ts';
 import { emptyModel, type WorkerReport, type WorkerRequest } from './export-worker.ts';
 import { Latest } from './latest.ts';
-import { lineageEntries, sendLineage, type LineageEvent } from './marquez.ts';
 import { readSources, type Source } from './models.ts';
 import { readParts } from './parts.ts';
 import { publish } from './publish.ts';
@@ -36,7 +35,8 @@ export class Prism {
   #siteCount = 0;
   /** The services that still read a new export. */
   readonly #delays = new Map<string, NodeJS.Timeout>();
-  readonly #lineage: Latest<string>;
+  /** What sends their export to the services that read no files. */
+  readonly #senders = new Map<string, Latest<string>>();
   /** Whether each service answered the last time. */
   readonly #online = new Map<string, boolean>();
   readonly #stop = new AbortController();
@@ -44,6 +44,7 @@ export class Prism {
   /** The model that is to be shown, and the one that the last export was of. */
   #source: Source | undefined;
   #exported: Source | undefined;
+  #name = '';
   #watcher: Watcher | undefined;
   #healthTimer: NodeJS.Timeout | undefined;
 
@@ -62,7 +63,12 @@ export class Prism {
     this.#export = new Latest((_, signal) => this.#runExport(signal));
     for (const id of Object.keys(SITES))
       this.#sites.set(id, new Latest((revision, signal) => this.#runSite(id, revision, signal)));
-    this.#lineage = new Latest((revision, signal) => this.#runLineage(revision, signal));
+    for (const viewer of VIEWERS)
+      if (viewer.kind === 'service' && typeof viewer.opens !== 'string')
+        this.#senders.set(
+          viewer.id,
+          new Latest((revision, signal) => this.#send(viewer, revision, signal)),
+        );
   }
 
   async start(): Promise<void> {
@@ -95,8 +101,7 @@ export class Prism {
     for (const delay of this.#delays.values()) clearTimeout(delay);
     this.#delays.clear();
     this.#export.stop();
-    this.#lineage.stop();
-    for (const site of this.#sites.values()) site.stop();
+    for (const job of [...this.#senders.values(), ...this.#sites.values()]) job.stop();
   }
 
   /** Exports the model again, whether or not it changed. */
@@ -135,6 +140,7 @@ export class Prism {
         for (const format of report.formats)
           formats.push(await this.#publish(format, join(staging, format.id)));
         this.store.update({ formats });
+        this.#name = report.model.name ?? source.name;
         await this.#updateViewers(formats);
         if (source !== this.#source) return;
       }
@@ -223,7 +229,7 @@ export class Prism {
       const state = this.#viewer(viewer.id);
       if (state === undefined) continue;
       const read = formats.filter(({ id }) => viewer.formats.includes(id));
-      const revision = read.map((format) => format.revision).join('-');
+      const revision = revisionOf(read);
       const empty = read.every(({ files }) => files.length === 0);
       if (viewer.kind === 'files') {
         const files = read.flatMap(({ id, files }) => files.map(({ path }) => ({ id, path })));
@@ -240,14 +246,11 @@ export class Prism {
         // Only a change of the normalized model leads to a new site, or an attempt that failed.
         if (state.revision !== revision || state.status === 'failed')
           this.#sites.get(viewer.id)!.request(revision);
-      } else if (viewer.config === 'marquez') {
-        const events = empty ? [] : await this.#readLineage(read[0]!);
-        const entries = lineageEntries(events);
-        const changed = state.revision !== revision || ['waiting', 'failed'].includes(state.status);
-        this.#change(viewer.id, { entries });
-        if (changed) this.#lineage.request(revision);
+      } else if (typeof viewer.opens !== 'string') {
+        if (state.revision !== revision || ['waiting', 'failed'].includes(state.status))
+          this.#senders.get(viewer.id)!.request(revision);
       } else {
-        const entries = empty ? [] : [{ label: viewer.title, path: viewer.path }];
+        const entries = empty ? [] : [{ label: viewer.title, path: viewer.opens }];
         const ready = { revision, ...this.#serviceStatus(viewer, empty) };
         clearTimeout(this.#delays.get(viewer.id));
         this.#delays.delete(viewer.id);
@@ -301,31 +304,34 @@ export class Prism {
     if (previous !== undefined) await rm(previous, { recursive: true, force: true });
   }
 
-  async #readLineage(format: FormatState): Promise<LineageEvent[]> {
-    const texts = await Promise.all(
-      format.files.map(({ path }) => readFile(join(this.#config.exports, format.id, path), 'utf8')),
-    );
-    return texts.flatMap((text) => JSON.parse(text) as LineageEvent[]);
-  }
-
-  async #runLineage(revision: string, signal: AbortSignal): Promise<void> {
-    const service = this.#config.marquez;
-    const format = this.store.state.formats.find(({ id }) => id === 'openlineage');
+  /** Sends a service its export, and gets to know the pages that show it. */
+  async #send(viewer: ServiceViewer, revision: string, signal: AbortSignal): Promise<void> {
+    const { id, title, opens } = viewer;
     // Without an answer yet, it is sent as soon as there is one.
-    if (service === undefined || format === undefined || !this.#online.get('marquez')) return;
+    if (typeof opens === 'string' || !this.#online.get(id)) return;
     const source = this.#exported;
-    const viewer = this.#viewer('marquez')!;
-    this.#change('marquez', { status: viewer.revision === '' ? 'waiting' : 'updating' });
+    this.#change(id, { status: this.#viewer(id)!.revision === '' ? 'waiting' : 'updating' });
     try {
-      const events = await this.#readLineage(format);
-      const record = join(this.#work, 'records', 'marquez.namespaces.json');
-      await sendLineage(service.api, events, record, signal);
+      const files = this.store.state.formats
+        .filter((format) => viewer.formats.includes(format.id))
+        .flatMap((format) => format.files.map(({ path }) => join(format.id, path)));
+      const contents = await Promise.all(
+        files.map((file) => readFile(join(this.#config.exports, file), 'utf8')),
+      );
+      const entries = await opens({
+        config: this.#config,
+        model: source!.id,
+        name: this.#name,
+        contents,
+        records: join(this.#work, 'records'),
+        signal,
+      });
       if (source !== this.#exported) return;
-      this.#change('marquez', { status: events.length === 0 ? 'empty' : 'ready', revision });
+      this.#change(id, { status: entries.length === 0 ? 'empty' : 'ready', entries, revision });
     } catch (error) {
       if (signal.aborted || source !== this.#exported) return;
-      const message = `The lineage could not be sent to Marquez: ${(error as Error).message}`;
-      this.#change('marquez', { status: 'failed', revision, message });
+      const message = `The model could not be sent to ${title}: ${(error as Error).message}`;
+      this.#change(id, { status: 'failed', revision, message });
     }
   }
 
@@ -361,10 +367,10 @@ export class Prism {
       this.#change(viewer.id, { status: 'offline', message: viewer.start });
     } else if (formats.length === 0) {
       this.#change(viewer.id, { status: 'waiting' });
-    } else if (viewer.config === 'marquez') {
+    } else if (typeof viewer.opens !== 'string') {
       // Its database may be a new one, so everything is sent again.
       this.#change(viewer.id, { status: 'waiting' });
-      this.#lineage.request(formats[0]!.revision);
+      this.#senders.get(viewer.id)!.request(revisionOf(formats));
     } else {
       const empty = formats.every(({ files }) => files.length === 0);
       this.#change(viewer.id, { status: empty ? 'empty' : 'ready' });
@@ -387,6 +393,9 @@ export class Prism {
     });
   }
 }
+
+const revisionOf = (formats: FormatState[]): string =>
+  formats.map(({ revision }) => revision).join('-');
 
 /** Where this server serves an exported file. */
 export function exportPath(format: string, path: string): string {

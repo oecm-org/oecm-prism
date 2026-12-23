@@ -6,11 +6,8 @@ describe('readConfig', () => {
     const config = readConfig({});
     expect(config.port).toBe(8080);
     expect(config.host).toBe('127.0.0.1');
-    expect([config.structurizr, config.marquez, config.backstage]).toEqual([
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    const { structurizr, archipulse, marquez, backstage } = config;
+    expect([structurizr, archipulse, marquez, backstage]).toEqual(Array(4).fill(undefined));
   });
 
   it('takes the address of a service as a port of the same host, or as a URL', () => {
@@ -20,6 +17,18 @@ describe('readConfig', () => {
     expect(at(':8081')).toEqual({ url: 'http://structurizr:8080', address: ':8081' });
     expect(at('8081')?.address).toBe(':8081');
     expect(at('https://c4.example.com/')?.address).toBe('https://c4.example.com');
+  });
+
+  it('takes the accounts of ArchiPulse', () => {
+    const { archipulse } = readConfig({
+      ARCHIPULSE_URL: 'http://archipulse:8080',
+      ARCHIPULSE_ACCOUNT: 'prism@example.com:a:b',
+      ARCHIPULSE_READER: 'reader',
+    });
+    expect(archipulse).toMatchObject({
+      account: { name: 'prism@example.com', password: 'a:b' },
+      reader: 'reader',
+    });
   });
 
   it('takes an empty variable, which compose passes on, as unset', () => {
@@ -40,5 +49,10 @@ describe('readConfig', () => {
     expect(() => readConfig({ PRISM_POLL_INTERVAL: '5' })).toThrow('PRISM_POLL_INTERVAL');
     expect(() => readConfig({ BACKSTAGE_URL: 'backstage:7007' })).toThrow('BACKSTAGE_URL');
     expect(() => readConfig({ MARQUEZ_URL: 'http://marquez:3000' })).toThrow('MARQUEZ_API_URL');
+    const archipulse = { ARCHIPULSE_URL: 'http://archipulse:8080', ARCHIPULSE_READER: 'reader' };
+    expect(() => readConfig(archipulse)).toThrow('ARCHIPULSE_ACCOUNT');
+    expect(() => readConfig({ ...archipulse, ARCHIPULSE_ACCOUNT: 'prism' })).toThrow(
+      'ARCHIPULSE_ACCOUNT',
+    );
   });
 });
