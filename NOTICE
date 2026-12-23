@@ -7,4 +7,5 @@ The image contains the viewers that it runs, each under its own license, which i
 files: DomainMap (Apache-2.0), LikeC4 (MIT), Swagger UI (Apache-2.0), the AsyncAPI React component
 (Apache-2.0), GraphQL Voyager (MIT) and bpmn-js (bpmn.io license). The DBML page is built here with
 the DBML parser (Apache-2.0), React Flow (MIT) and ELK (EPL-2.0). Structurizr, Marquez, PostgreSQL
-and Backstage run from the images of their own projects.
+and Backstage run from the images of their own projects, and ArchiPulse (Apache-2.0) from one that is
+built from its sources.

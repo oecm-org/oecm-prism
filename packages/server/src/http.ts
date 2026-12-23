@@ -130,10 +130,11 @@ async function handle(
 }
 
 /** The servers that the portal shows in frames, as the browser that asked for `host` reaches them. */
-function frameSources({ structurizr, backstage, marquez }: Config, host: string): string[] {
+function frameSources(config: Config, host: string): string[] {
   // A policy cannot name an IPv6 address.
   const name = host.startsWith('[') ? '*' : host.replace(/:\d+$/, '');
-  return [structurizr, backstage, marquez].flatMap((service) => {
+  const { structurizr, archipulse, backstage, marquez } = config;
+  return [structurizr, archipulse, backstage, marquez].flatMap((service) => {
     if (service === undefined) return [];
     const { address } = service;
     // The browser also takes "http:" for the same name and port with HTTPS.

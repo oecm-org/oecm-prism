@@ -45,11 +45,15 @@ For a program with a server, such as Structurizr.
    without the rest of the repository.
 2. Add its setting to `Config` in [config.ts](../packages/server/src/config.ts): `<NAME>_URL` is
    where Prism reaches it, `<NAME>_ADDRESS` where the browser does.
-3. In the entry, `health` is a path that answers when the service is ready, `follows` says how its
-   open pages get to show a new export, and `delay` how long the service takes to read one. `settle`
-   does what is left after that, such as having it forget what is gone.
-4. If the service does not read files, send it the export, as
-   [marquez.ts](../packages/server/src/marquez.ts) does.
+3. In the entry, `health` is a path that answers when the service is ready, `opens` the page to
+   show, `follows` says how its open pages get to show a new export, and `delay` how long the service
+   takes to read one. `settle` does what is left after that, such as having it forget what is gone.
+4. If the service does not read files, `opens` is a function instead: it sends the export, and gives
+   the pages that show it, as [marquez.ts](../packages/server/src/marquez.ts) and
+   [archipulse.ts](../packages/server/src/archipulse.ts) do.
+
+If the service asks for a password, have the gateway sign in, so that nobody else has to.
+`GATEWAY_ACCOUNTS` does so for ArchiPulse, with a user that can only read.
 
 The page is shown in a frame. A service that forbids that with `X-Frame-Options` or
 `frame-ancestors` has to be configured to allow it.

@@ -26,10 +26,11 @@ async function gateway(service: RequestListener, closes = true) {
 /** A request with headers that fetch does not let a program set. */
 function ask(
   port: number,
-  { host = 'localhost', path = '/', method = 'GET', body = '' } = {},
+  { host = 'localhost', path = '/', method = 'GET', body = '', cookie = '' } = {},
 ): Promise<{ status: number; headers: IncomingMessage['headers']; text: string }> {
   return new Promise((resolve, reject) => {
-    request({ host: '127.0.0.1', port, path, method, headers: { host } }, (response) => {
+    const headers = { host, ...(cookie === '' ? {} : { cookie }) };
+    request({ host: '127.0.0.1', port, path, method, headers }, (response) => {
       let text = '';
       response.setEncoding('utf8').on('data', (chunk: string) => (text += chunk));
       response.once('end', () =>
@@ -151,6 +152,40 @@ describe('the gateway', () => {
     expect(await open('attacker.example.com')).toMatch(/^HTTP\/1\.1 403 /);
   });
 
+  it('signs in to a service with an account, whatever session the browser names', async () => {
+    let sessions = 0;
+    let works = true;
+    const service = createServer(async (request, response) => {
+      if (request.url !== '/api/v1/auth/login') {
+        response.writeHead(200, { 'set-cookie': 'session=other' });
+        return response.end(request.headers.cookie);
+      }
+      let body = '';
+      for await (const chunk of request) body += chunk;
+      expect(JSON.parse(body)).toEqual({ email: 'reader', password: 'secret' });
+      sessions += 1;
+      response.writeHead(works ? 200 : 401, { 'set-cookie': `session=${sessions}; HttpOnly` });
+      response.end('{}');
+    });
+    const target = new URL(`http://127.0.0.1:${await listen(service)}`);
+    const account = { name: 'reader', password: 'secret' };
+    const port = await listen(
+      createGateway({ port: 0, target, closes: true, account }, ['localhost']),
+    );
+    const pages = await Promise.all(['/a', '/b'].map((path) => ask(port, { path })));
+    expect(pages.map(({ text }) => text)).toEqual(['session=1', 'session=1']);
+    const forged = await ask(port, { path: '/c', cookie: 'session=admin' });
+    expect(forged.text).toBe('session=1');
+    expect(forged.headers['set-cookie']).toBeUndefined();
+    // The page itself, loaded again.
+    expect((await ask(port)).text).toBe('session=2');
+
+    works = false;
+    expect((await ask(port)).status).toBe(502);
+    works = true;
+    expect((await ask(port, { path: '/a' })).text).toBe('session=4');
+  });
+
   it('says so when a service does not run', async () => {
     const stopped = createServer();
     const target = new URL(`http://127.0.0.1:${await listen(stopped)}`);
@@ -173,11 +208,25 @@ describe('readRoutes', () => {
     ]);
   });
 
+  it('gives a route the account of its port', () => {
+    const [, archipulse, marquez] = readRoutes({
+      GATEWAY_PRISM: '8080=http://prism:8080',
+      GATEWAY_SERVICES: '8084=http://archipulse:8080 8082=http://marquez:3000',
+      GATEWAY_ACCOUNTS: '8084=reader:secret',
+    });
+    expect(archipulse!.account).toEqual({ name: 'reader', password: 'secret' });
+    expect(marquez!.account).toBeUndefined();
+  });
+
   it('names the variable that is wrong', () => {
     expect(() => readRoutes({})).toThrow(ConfigError);
     expect(() => readRoutes({ GATEWAY_PRISM: 'http://prism:8080' })).toThrow('GATEWAY_PRISM');
     expect(() =>
       readRoutes({ GATEWAY_PRISM: '80=http://prism', GATEWAY_SERVICES: '81=marquez' }),
     ).toThrow('GATEWAY_SERVICES');
+    for (const account of ['81=reader:reader', '80=reader', 'reader:reader'])
+      expect(() =>
+        readRoutes({ GATEWAY_PRISM: '80=http://prism', GATEWAY_ACCOUNTS: account }),
+      ).toThrow('GATEWAY_ACCOUNTS');
   });
 });

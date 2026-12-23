@@ -29,6 +29,7 @@ const VIEWERS: Record<string, { from: string; to: string }> = {
   'domain-map': CHANGES.component,
   likec4: CHANGES.component,
   structurizr: CHANGES.component,
+  archipulse: CHANGES.component,
   backstage: CHANGES.component,
   'swagger-ui': CHANGES.http,
   asyncapi: CHANGES.events,

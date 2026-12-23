@@ -1,8 +1,10 @@
 // The viewers that the portal offers. Adding one starts here; docs/adding-a-viewer.md has the steps.
 
+import { sendArchitecture } from './archipulse.ts';
 import { forgetOrphans } from './backstage.ts';
 import type { Config } from './config.ts';
-import type { ViewerState } from './state.ts';
+import { sendLineage } from './marquez.ts';
+import type { ViewerEntry, ViewerState } from './state.ts';
 
 interface Common {
   id: string;
@@ -32,14 +34,27 @@ export interface FileViewer extends Common {
   shows?(content: string): boolean;
 }
 
+/** What a service is sent that reads no files. */
+export interface Delivery {
+  config: Config;
+  /** The name of the model. */
+  name: string;
+  /** The files of its formats. */
+  contents: string[];
+  /** A directory to remember in what was sent. */
+  records: string;
+  signal: AbortSignal;
+}
+
 /** A server of its own, in another container. */
 export interface ServiceViewer extends Common {
   kind: 'service';
   /** The setting that holds where the service is. */
-  config: 'structurizr' | 'backstage' | 'marquez';
-  /** The page that is opened, and the one that answers when the service is ready. */
-  path: string;
+  config: 'structurizr' | 'archipulse' | 'backstage' | 'marquez';
+  /** The page that answers when the service is ready. */
   health: string;
+  /** The page that is opened, or for a service that reads no files, what sends it the export. */
+  opens: string | ((delivery: Delivery) => Promise<ViewerEntry[]>);
   /** How its open pages get to show a new export; see ViewerState. */
   follows: ViewerState['follows'];
   /** How long it takes to read a new export at most, in milliseconds, if it cannot tell. */
@@ -83,10 +98,24 @@ export const VIEWERS: readonly Viewer[] = [
     homepage: 'https://structurizr.com',
     formats: ['structurizr'],
     config: 'structurizr',
-    path: '/workspace/1/diagrams',
     health: '/',
+    opens: '/workspace/1/diagrams',
     follows: 'itself',
     start: starts('structurizr'),
+  },
+  {
+    id: 'archipulse',
+    kind: 'service',
+    title: 'ArchiPulse',
+    summary: 'Landscapes and matrices',
+    area: 'Architecture',
+    homepage: 'https://github.com/DisruptiveWorks/archipulse',
+    formats: ['archimate'],
+    config: 'archipulse',
+    health: '/health',
+    opens: sendArchitecture,
+    follows: 'reload',
+    start: starts('archipulse'),
   },
   {
     id: 'swagger-ui',
@@ -150,8 +179,8 @@ export const VIEWERS: readonly Viewer[] = [
     homepage: 'https://marquezproject.ai',
     formats: ['openlineage'],
     config: 'marquez',
-    path: '/',
     health: '/healthcheck',
+    opens: sendLineage,
     follows: 'reload',
     start: starts('marquez'),
   },
@@ -164,8 +193,8 @@ export const VIEWERS: readonly Viewer[] = [
     homepage: 'https://backstage.io',
     formats: ['backstage'],
     config: 'backstage',
-    path: '/?filters%5Bkind%5D=component&filters%5Buser%5D=all',
     health: '/.backstage/health/v1/readiness',
+    opens: '/?filters%5Bkind%5D=component&filters%5Buser%5D=all',
     follows: 'notice',
     // It reads the catalog every five seconds or so (compose.yaml).
     delay: 9000,

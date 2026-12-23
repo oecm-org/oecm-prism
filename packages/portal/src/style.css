@@ -258,10 +258,10 @@ main {
   color: var(--warn);
 }
 
-/* Four tiles stand next to the large one; five share each row below it. */
+/* Four tiles stand next to the large one; six share the row below it. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(20, minmax(0, 1fr));
+  grid-template-columns: repeat(24, minmax(0, 1fr));
   gap: 16px;
 }
 .tile {
@@ -277,13 +277,13 @@ main {
   transition: border-color 0.15s;
 }
 .tile:nth-child(-n + 5) {
-  grid-column: span 5;
+  grid-column: span 6;
 }
 .tile:hover {
   border-color: var(--hue);
 }
 .tile.tile-large {
-  grid-area: span 2 / span 10;
+  grid-area: span 2 / span 12;
 }
 .drawing {
   display: flex;
@@ -331,6 +331,10 @@ main {
 }
 .tile-large .tile-title {
   font-size: 20px;
+}
+/* There is no room for it next to every title, and the color says it as well. */
+.tile:not(.tile-large) .area {
+  display: none;
 }
 .area {
   color: var(--ink);
@@ -673,22 +677,19 @@ iframe {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 1360px) {
-  .tile:not(.tile-large) .area {
-    display: none;
-  }
-}
-
 @media (max-width: 980px) {
-  /* The large tile has a row of its own, and three share each of the others. */
+  /* The large tile has a row of its own. Three share each of the others, and four the last. */
   .tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(12, minmax(0, 1fr));
   }
   .tile:nth-child(n) {
-    grid-column: auto;
+    grid-column: span 4;
+  }
+  .tile:nth-child(n + 8) {
+    grid-column: span 3;
   }
   .tile.tile-large {
-    grid-area: auto / span 3;
+    grid-area: auto / span 12;
   }
 }
 
@@ -698,16 +699,13 @@ iframe {
     padding: 16px;
   }
   .tiles {
-    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
   /* The tiles become rows, all alike. */
-  .tile {
+  .tile:nth-child(n) {
+    grid-column: 1 / -1;
     flex-direction: row;
     align-items: center;
-  }
-  .tile.tile-large {
-    grid-area: auto;
   }
   .tile .drawing {
     flex: 0 0 116px;

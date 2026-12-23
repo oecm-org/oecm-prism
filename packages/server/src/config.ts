@@ -16,6 +16,12 @@ export interface ServiceConfig {
   address: string;
 }
 
+/** Who a service is asked as. */
+export interface Account {
+  name: string;
+  password: string;
+}
+
 export interface Config {
   port: number;
   /** The interface to listen on. */
@@ -41,6 +47,8 @@ export interface Config {
   /** The built portal. */
   portal: string;
   structurizr: ServiceConfig | undefined;
+  /** With the account that sends the model, and the name of the one that the gateway signs in as. */
+  archipulse: (ServiceConfig & { account: Account; reader: string }) | undefined;
   backstage: ServiceConfig | undefined;
   marquez: (ServiceConfig & { api: string }) | undefined;
 }
@@ -77,6 +85,11 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const marquezApi = url('MARQUEZ_API_URL');
   if (marquez !== undefined && marquezApi === undefined)
     throw new ConfigError('MARQUEZ_URL needs MARQUEZ_API_URL, which the lineage is sent to');
+  const archipulse = service('ARCHIPULSE');
+  const account = text('ARCHIPULSE_ACCOUNT');
+  const reader = text('ARCHIPULSE_READER');
+  if (archipulse !== undefined && (account === undefined || reader === undefined))
+    throw new ConfigError('ARCHIPULSE_URL needs ARCHIPULSE_ACCOUNT and ARCHIPULSE_READER');
 
   return {
     port: number('PRISM_PORT', 8080, 0),
@@ -92,9 +105,25 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     domainMap: resolve(text('DOMAIN_MAP_DIR') ?? join(REPOSITORY, '../domain-map')),
     portal: resolve(text('PRISM_PORTAL_DIR') ?? join(REPOSITORY, 'packages/portal/dist')),
     structurizr: service('STRUCTURIZR'),
+    archipulse:
+      archipulse === undefined
+        ? undefined
+        : {
+            ...archipulse,
+            account: readAccount('ARCHIPULSE_ACCOUNT', account!),
+            reader: reader!,
+          },
     backstage: service('BACKSTAGE'),
     marquez: marquez === undefined ? undefined : { ...marquez, api: marquezApi! },
   };
+}
+
+/** Reads a name and a password with a colon between them. */
+export function readAccount(setting: string, value: string): Account {
+  const [, name, password] = /^([^:]+):(.+)$/.exec(value) ?? [];
+  if (name === undefined || password === undefined)
+    throw new ConfigError(`${setting} must be a name and a password with ":" between them`);
+  return { name, password };
 }
 
 /** The names that requests may use: those of this computer, and those that PRISM_HOSTS adds. */

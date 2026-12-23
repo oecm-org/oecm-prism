@@ -66,23 +66,24 @@ first page shows at its end which commits run.
 
 ## Viewers
 
-| Viewer                                                            | Shows                                                    | Reads the export            | Runs in                  |
-| ----------------------------------------------------------------- | -------------------------------------------------------- | --------------------------- | ------------------------ |
-| [DomainMap](https://github.com/apostx/domain-map)                 | Domains, components, flows, contracts, data, deployments | `oecm`                      | prism                    |
-| [LikeC4](https://likec4.dev)                                      | C4 diagrams to zoom through                              | `oecm`, by way of DomainMap | prism                    |
-| [Structurizr](https://structurizr.com)                            | The C4 views of the model                                | `structurizr`               | structurizr              |
-| [Swagger UI](https://github.com/swagger-api/swagger-ui)           | HTTP interfaces                                          | `openapi`, `documents`      | the browser              |
-| [AsyncAPI](https://github.com/asyncapi/asyncapi-react)            | Event-driven interfaces                                  | `asyncapi`, `documents`     | the browser              |
-| [GraphQL Voyager](https://github.com/graphql-kit/graphql-voyager) | GraphQL interfaces as a graph of types                   | `graphql`, `documents`      | the browser              |
-| [bpmn.io](https://bpmn.io)                                        | Flows as BPMN diagrams                                   | `bpmn`                      | the browser              |
-| [DBML](https://dbml.dbdiagram.io)                                 | Tables of the databases and the relations between them   | `dbml`                      | the browser              |
-| [Marquez](https://marquezproject.ai)                              | Lineage of data                                          | `openlineage`               | marquez, with a database |
-| [Backstage](https://backstage.io)                                 | A software catalog with owners                           | `backstage`                 | backstage                |
+| Viewer                                                            | Shows                                                    | Reads the export            | Runs in                     |
+| ----------------------------------------------------------------- | -------------------------------------------------------- | --------------------------- | --------------------------- |
+| [DomainMap](https://github.com/apostx/domain-map)                 | Domains, components, flows, contracts, data, deployments | `oecm`                      | prism                       |
+| [LikeC4](https://likec4.dev)                                      | C4 diagrams to zoom through                              | `oecm`, by way of DomainMap | prism                       |
+| [Structurizr](https://structurizr.com)                            | The C4 views of the model                                | `structurizr`               | structurizr                 |
+| [ArchiPulse](https://github.com/DisruptiveWorks/archipulse)       | Landscapes, matrices and ArchiMate diagrams              | `archimate`                 | archipulse, with a database |
+| [Swagger UI](https://github.com/swagger-api/swagger-ui)           | HTTP interfaces                                          | `openapi`, `documents`      | the browser                 |
+| [AsyncAPI](https://github.com/asyncapi/asyncapi-react)            | Event-driven interfaces                                  | `asyncapi`, `documents`     | the browser                 |
+| [GraphQL Voyager](https://github.com/graphql-kit/graphql-voyager) | GraphQL interfaces as a graph of types                   | `graphql`, `documents`      | the browser                 |
+| [bpmn.io](https://bpmn.io)                                        | Flows as BPMN diagrams                                   | `bpmn`                      | the browser                 |
+| [DBML](https://dbml.dbdiagram.io)                                 | Tables of the databases and the relations between them   | `dbml`                      | the browser                 |
+| [Marquez](https://marquezproject.ai)                              | Lineage of data                                          | `openlineage`               | marquez, with a database    |
+| [Backstage](https://backstage.io)                                 | A software catalog with owners                           | `backstage`                 | backstage                   |
 
 The page "Files" shows, copies and downloads the files of all formats of oecm-tools, also
-those that no viewer here opens:
+those that no viewer here opens, for other programs:
 
-- **ArchiMate** opens in Archi, which is a desktop program.
+- **ArchiMate** also opens in Archi, which is a desktop program.
 - **SQL, MongoDB, DynamoDB and Elasticsearch** are definitions that need a database to be seen in.
 - **Avro, Protocol Buffers, JSON Schema, CALM, PROV-O and SKOS** have no viewer that runs by itself
   and shows more than the text.
@@ -94,9 +95,9 @@ those that no viewer here opens:
 ```
 model directory ──► prism ──► /exports/<format>/ ──► viewers in the browser and in prism
  (read-only)       watches     a directory for       structurizr, backstage: read their directory
-                   and exports each format           marquez: prism sends the lineage to it
+                   and exports each format           marquez, archipulse: prism sends them the export
 
-your browser ──► gateway ──► prism, structurizr, marquez, backstage
+your browser ──► gateway ──► prism, structurizr, archipulse, marquez, backstage
 ```
 
 - **The model** is mounted read-only from `OECM_MODEL_DIR`. It is checked for changes once a second
@@ -113,6 +114,9 @@ your browser ──► gateway ──► prism, structurizr, marquez, backstage
   1.0, without what the version adds, such as AI resources.
 - **What Structurizr writes** next to its export is kept in the volume `structurizr`, such as the
   layout that you give a view for which the model turns off the automatic one.
+- **ArchiPulse** gets each export as a new workspace, which takes the place of the one before, as an
+  import by itself removes nothing. So what you save in it, such as a view, is gone with the next
+  change of the model. The gateway signs in for you, as a user that can only read.
 - **Backstage** asks you to enter as a guest once. It reads a new export within a few seconds; since
   loading its page again would lose your place, its header then offers to do so.
 
@@ -158,8 +162,9 @@ Prism can read the whole model. To open it to a trusted network, set
 - `PRISM_ADDRESS` and `BACKSTAGE_ADDRESS` to the full addresses of the two, since Backstage works
   only under the one that it knows.
 
-Behind a reverse proxy that gives each service a name, `STRUCTURIZR_ADDRESS` and `MARQUEZ_ADDRESS`
-take a full address as well. Their names then belong in `PRISM_HOSTS`, separated by commas.
+Behind a reverse proxy that gives each service a name, `STRUCTURIZR_ADDRESS`, `ARCHIPULSE_ADDRESS`
+and `MARQUEZ_ADDRESS` take a full address as well. Their names then belong in `PRISM_HOSTS`,
+separated by commas.
 
 ## Development
 

@@ -30,12 +30,16 @@ services:
       - '${PRISM_BIND:-127.0.0.1}:${STRUCTURIZR_PORT:-8081}:8081'
       - '${PRISM_BIND:-127.0.0.1}:${MARQUEZ_PORT:-8082}:8082'
       - '${PRISM_BIND:-127.0.0.1}:${BACKSTAGE_PORT:-8083}:8083'
+      - '${PRISM_BIND:-127.0.0.1}:${ARCHIPULSE_PORT:-8084}:8084'
     environment:
       GATEWAY_PRISM: 8080=http://prism:8080
       GATEWAY_SERVICES: >-
         8081=http://structurizr:8080
         8082=http://marquez:3000
         8083=http://backstage:7007
+        8084=http://archipulse:8080
+      # ArchiPulse shows nothing without an account. This one can only read, so nobody is asked for it.
+      GATEWAY_ACCOUNTS: 8084=reader:reader
       PRISM_HOSTS: ${PRISM_HOSTS:-}
     healthcheck:
       # That of the image asks for Prism, which may not run yet.
@@ -76,6 +80,11 @@ services:
       MARQUEZ_ADDRESS: ${MARQUEZ_ADDRESS:-:${MARQUEZ_PORT:-8082}}
       BACKSTAGE_URL: http://backstage:7007
       BACKSTAGE_ADDRESS: ${BACKSTAGE_ADDRESS:-http://localhost:${BACKSTAGE_PORT:-8083}}
+      ARCHIPULSE_URL: http://archipulse:8080
+      ARCHIPULSE_ADDRESS: ${ARCHIPULSE_ADDRESS:-:${ARCHIPULSE_PORT:-8084}}
+      # The account that sends the model, and who may read it.
+      ARCHIPULSE_ACCOUNT: prism:prism
+      ARCHIPULSE_READER: reader
     volumes:
       # The model. It is only read; a change in it leads to new exports. A mount needs some
       # directory, so without a model it is the one of this file, which is then not looked at.
@@ -109,6 +118,50 @@ services:
         volume:
           # Or the volume would get the owner and mode of this image, and prism could not write to it.
           nocopy: true
+
+  archipulse:
+    # There is no image of it, so it is built from the sources of this release.
+    image: oecm-prism-archipulse
+    build:
+      context: https://github.com/DisruptiveWorks/archipulse.git?tag=v0.6.0&checksum=d77f69463b83d898cd109493425c29e4d84b4361
+    # By itself, it would also load a demo.
+    entrypoint: ['sh', '-c', './archipulse migrate && exec ./archipulse serve']
+    restart: unless-stopped
+    depends_on:
+      archipulse-db:
+        condition: service_healthy
+    networks:
+      - closed
+    environment:
+      DATABASE_URL: postgres://archipulse:archipulse@archipulse-db:5432/archipulse?sslmode=disable
+      # Only the gateway and prism reach it, and the gateway lets nobody bring a session. So these
+      # need not be secret.
+      JWT_SECRET: archipulse
+      JWT_TTL_HOURS: 87600
+      ARCHIPULSE_BOOTSTRAP_EMAIL: prism
+      ARCHIPULSE_BOOTSTRAP_PASSWORD: prism
+      # The second account comes with its demo mode, which does nothing else.
+      DEMO_MODE: 'true'
+      DEMO_EMAIL: reader
+      DEMO_PASSWORD: reader
+
+  # Only archipulse reaches it, and it holds nothing that is not exported from the model.
+  archipulse-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks:
+      - closed
+    environment:
+      POSTGRES_USER: archipulse
+      POSTGRES_PASSWORD: archipulse
+      POSTGRES_DB: archipulse
+    healthcheck:
+      test: ['CMD', 'pg_isready', '--username', 'archipulse']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - archipulse:/var/lib/postgresql/data
 
   marquez:
     image: marquezproject/marquez-web:0.50.0
@@ -233,6 +286,7 @@ secrets:
 volumes:
   exports:
   structurizr:
+  archipulse:
   marquez:
 
 networks:
