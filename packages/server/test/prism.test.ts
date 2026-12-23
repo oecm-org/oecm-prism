@@ -222,6 +222,33 @@ describe('the HTTP server', () => {
     expect((await get('/', { method: 'DELETE' })).status).toBe(405);
   });
 
+  it('lets no page load from or send to another server', async () => {
+    const config = await testConfig({
+      STRUCTURIZR_URL: 'http://127.0.0.1:1',
+      STRUCTURIZR_ADDRESS: ':8081',
+      BACKSTAGE_URL: 'http://127.0.0.1:1',
+      BACKSTAGE_ADDRESS: 'https://catalog.example.com/start',
+    });
+    await write(config.portal, { 'index.html': 'menu', 'viewers/bpmn/index.html': 'bpmn' });
+    const prism = await start(config);
+    const url = await listen(createHttpServer(prism, config));
+    const policy = async (path: string): Promise<string[]> => {
+      const { headers } = await fetch(`${url}${path}`);
+      return headers.get('content-security-policy')!.split('; ');
+    };
+    const closed = [
+      "default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'",
+      "form-action 'self'",
+      "base-uri 'self'",
+      "frame-ancestors 'self'",
+    ];
+    expect(await policy('/viewers/bpmn/')).toEqual(closed);
+    // The portal also shows the pages of the services.
+    const { hostname } = new URL(url);
+    const frames = `frame-src 'self' http://${hostname}:8081 https://catalog.example.com`;
+    expect(await policy('/view/bpmn')).toEqual([closed[0], frames, ...closed.slice(1)]);
+  });
+
   it('tells the state as it changes', async () => {
     const config = await testConfig();
     const prism = await start(config);

@@ -5,6 +5,7 @@ import { stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import type { Config } from './config.ts';
+import { closedPolicy, hostAllowed } from './policy.ts';
 import type { Prism } from './prism.ts';
 import { SITES } from './sites.ts';
 
@@ -95,6 +96,7 @@ async function handle(
     }
     if (!prism.store.state.viewers.some((viewer) => viewer.id === id))
       return fail(response, 404, 'There is no such viewer');
+    response.setHeader('content-security-policy', `${closedPolicy()}; frame-ancestors 'self'`);
     const name = rest.join('/');
     if (id in SITES) {
       // DomainMap looks for a LikeC4 page below its own address, to link to it.
@@ -113,13 +115,23 @@ async function handle(
   const isPage = extname(path) === '' || area === 'view' || area === 'files';
   if (path.startsWith('/assets/'))
     response.setHeader('cache-control', 'public, max-age=31536000, immutable');
-  response.setHeader('content-security-policy', "frame-ancestors 'self'");
+  response.setHeader(
+    'content-security-policy',
+    `${closedPolicy(frameSources(config, host))}; frame-ancestors 'self'`,
+  );
   return sendFile(request, response, config.portal, isPage ? 'index.html' : path.slice(1));
 }
 
-export function hostAllowed(host: string, allowed: readonly string[]): boolean {
-  if (allowed.includes('*')) return true;
-  return allowed.includes(host.toLowerCase().replace(/:\d+$/, ''));
+/** The servers that the portal shows in frames, as the browser that asked for `host` reaches them. */
+function frameSources({ structurizr, backstage, marquez }: Config, host: string): string[] {
+  // A policy cannot name an IPv6 address.
+  const name = host.startsWith('[') ? '*' : host.replace(/:\d+$/, '');
+  return [structurizr, backstage, marquez].flatMap((service) => {
+    if (service === undefined) return [];
+    const { address } = service;
+    // The browser also takes "http:" for the same name and port with HTTPS.
+    return [address.startsWith(':') ? `http://${name}${address}` : new URL(address).origin];
+  });
 }
 
 function sameOrigin(request: IncomingMessage, host: string): boolean {

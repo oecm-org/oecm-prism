@@ -8,6 +8,9 @@ the model again for each viewer and the open pages follow.
 The first page has a tile for each viewer. An open viewer has the whole window, under a thin header
 that leads back, or to another viewer by the list behind its name.
 
+[Nothing of the model leaves your computer](#what-stays-on-your-computer): the containers have no way
+to the internet, and the pages may not send anything to other servers.
+
 ## Start
 
 You need Docker, the file [compose.yaml](compose.yaml) in a directory of its own, and your model.
@@ -46,6 +49,8 @@ DomainMap changes often, so Prism does not fix its version. You choose when it c
 - `docker compose up` runs the image that was built last, whatever changed in the meantime.
 - `docker compose up --build` takes the newest version of everything. When that fails to build, the
   image before stays.
+- When compose.yaml itself changed, take the new one, and run `docker compose down` before you start
+  it.
 - To go back, or to stay on one version also when building, name it in `.env`: a tag, a branch or the
   full ID of a commit.
 
@@ -87,6 +92,8 @@ those that no viewer here opens:
 model directory ──► prism ──► /exports/<format>/ ──► viewers in the browser and in prism
  (read-only)       watches     a directory for       structurizr, backstage: read their directory
                    and exports each format           marquez: prism sends the lineage to it
+
+your browser ──► gateway ──► prism, structurizr, marquez, backstage
 ```
 
 - **The model** is mounted read-only from `OECM_MODEL_DIR`. It is checked for changes once a second
@@ -109,6 +116,32 @@ model directory ──► prism ──► /exports/<format>/ ──► viewers i
 `docker compose down` keeps the volumes; `docker compose down --volumes` also removes them. All they
 hold can be exported again, except a layout that you made in Structurizr.
 
+## What stays on your computer
+
+A model tells a lot about a company, and the viewers are programs of many others. So Prism is closed
+in both places where they run:
+
+- **The containers** are in a network without a way out: not to the internet, not to the network of
+  your computer, and not to its other programs. Only `gateway` can be reached from your computer. It
+  leads each port to one viewer, and holds nothing of the model.
+- **The browser** gets a policy with every page: load from and send to only the server that the page
+  came from. Fonts and pictures from the internet are missing for that reason, such as the font of
+  Marquez, and Swagger UI cannot call the interfaces that it shows.
+- **Other websites** cannot read the model through your browser: Prism and the viewers answer only
+  under their own names.
+
+Only the build uses the internet, and it knows nothing of the model. To see for yourself that the
+containers are closed, ask one of them for a page; the answer is `EAI_AGAIN`, since not even the name
+is found:
+
+```sh
+docker compose exec prism node -e "fetch('https://example.com').then(() => console.log('open'), (error) => console.log(error.cause.code))"
+```
+
+What you do yourself still counts: a link that you follow, or a file from "Files" that you open in an
+online service, such as dbdiagram.io. The policy stops what a viewer does without asking; it is no
+protection against one that was made to attack you and is opened in a tab of its own.
+
 ## Settings
 
 [.env.example](.env.example) lists all of them with their defaults.
@@ -117,19 +150,19 @@ By default only this computer can open the pages. Nothing here asks for a passwo
 Prism can read the whole model. To open it to a trusted network, set
 
 - `PRISM_BIND=0.0.0.0`, to listen on all interfaces;
-- `PRISM_HOSTS` to the names under which Prism is opened, such as `prism.example.com`. Requests
-  for other names are refused, so that a website cannot read the model through your browser;
+- `PRISM_HOSTS` to the names under which Prism and the viewers are opened, such as
+  `prism.example.com`. Requests for other names are refused;
 - `PRISM_ADDRESS` and `BACKSTAGE_ADDRESS` to the full addresses of the two, since Backstage works
   only under the one that it knows.
 
 Behind a reverse proxy that gives each service a name, `STRUCTURIZR_ADDRESS` and `MARQUEZ_ADDRESS`
-take a full address as well.
+take a full address as well. Their names then belong in `PRISM_HOSTS`, separated by commas.
 
 ## Development
 
 The code is TypeScript that Node.js 22.18 or newer runs as it is. `packages/server` watches, exports
-and serves; it has no dependencies. `packages/portal` is the first page and the header in React, and the pages of the
-viewers that run in the browser.
+and serves, and is the gateway; it has no dependencies. `packages/portal` is the first page and the
+header in React, and the pages of the viewers that run in the browser.
 
 ```sh
 npm ci --ignore-scripts
