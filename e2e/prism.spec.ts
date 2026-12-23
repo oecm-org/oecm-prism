@@ -18,6 +18,11 @@ const CHANGES = {
   http: { file: 'orders/oecm.yaml', from: 'Orders HTTP API', to: 'Ordering over HTTP' },
   events: { file: 'orders/oecm.yaml', from: 'Order events', to: 'News about orders' },
   type: { file: 'orders/contracts.yaml', from: 'A product in an order', to: 'One line of it' },
+  table: {
+    file: 'orders/data.yaml',
+    from: 'One row for each order.',
+    to: 'A row for every order.',
+  },
   step: { file: 'orders/oecm.yaml', from: 'stores the order', to: 'keeps the order' },
 };
 const VIEWERS: Record<string, { from: string; to: string }> = {
@@ -29,6 +34,7 @@ const VIEWERS: Record<string, { from: string; to: string }> = {
   asyncapi: CHANGES.events,
   'graphql-voyager': CHANGES.type,
   bpmn: { from: 'stores the', to: 'keeps the' },
+  dbml: CHANGES.table,
   // Marquez shows identifiers, which stay.
   marquez: { from: 'orders/orders-api', to: 'orders/orders-api' },
 };
@@ -158,6 +164,30 @@ test('changes the viewer from the list in the header', async ({ page }) => {
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 });
 
+test('shows what is known of a column, and the columns that it relates to', async ({ page }) => {
+  await page.goto('/view/dbml');
+  const diagram = frame(page, 'DBML');
+  const column = (table: string, name: string) =>
+    diagram
+      .getByRole('region', { name: `Table ${table}` })
+      .getByRole('listitem')
+      .filter({ hasText: name });
+  await column('order_items', 'order_id').hover();
+  await expect(diagram.getByText('Refers to orders.id')).toBeVisible();
+  await expect(column('orders', 'idbigint')).toHaveAttribute('data-lit');
+  // The details leave the other end of the line in sight.
+  const [details, other] = [
+    (await diagram.getByText('Refers to orders.id').boundingBox())!,
+    (await column('orders', 'idbigint').boundingBox())!,
+  ];
+  expect(details.x + details.width < other.x || details.y > other.y + other.height).toBe(true);
+  await expect(column('orders', 'customer_ref').first()).not.toHaveAttribute('data-lit');
+  // The keyboard gets there as well.
+  await column('orders', 'total').focus();
+  await expect(diagram.getByText('Check total >= 0')).toBeVisible();
+  await expect(diagram.getByText('Refers to orders.id')).toHaveCount(0);
+});
+
 test('shows a change of the model in every open viewer by itself', async ({ page }) => {
   await settled(page, true);
   await page.goto('/');
@@ -210,9 +240,9 @@ test('shows and downloads the exported files', async ({ page }) => {
   await page.goto('/files/avro/orders/Order.avsc');
   await expect(page.getByText('"doc": "An order of a customer."')).toBeVisible();
   await page.getByRole('link', { name: 'All formats' }).click();
-  await page.getByRole('link', { name: 'DBML' }).click();
-  await expect(page.getByRole('link', { name: 'dbdiagram.io' })).toBeVisible();
+  await page.getByRole('link', { name: 'ArchiMate' }).click();
+  await expect(page.getByRole('link', { name: 'Archi', exact: true })).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download' }).click();
-  expect((await download).suggestedFilename()).toBe('architecture.dbml');
+  expect((await download).suggestedFilename()).toBe('model.xml');
 });

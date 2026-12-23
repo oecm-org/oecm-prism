@@ -16,6 +16,7 @@
   --hue-architecture: #5b79f5;
   --hue-interfaces: #1a9dac;
   --hue-processes: #cf8c1e;
+  --hue-data: #2a9a66;
   --hue-catalog: #db4f75;
 
   --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
@@ -46,6 +47,10 @@
 [data-area='Processes'] {
   --hue: var(--hue-processes);
   --ink: light-dark(#855600, #f0bb60);
+}
+[data-area='Data'] {
+  --hue: var(--hue-data);
+  --ink: light-dark(#19704a, #66d19c);
 }
 [data-area='Catalog'] {
   --hue: var(--hue-catalog);
@@ -249,9 +254,10 @@ main {
   color: var(--warn);
 }
 
+/* Four tiles stand next to the large one; five share each row below it. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(20, minmax(0, 1fr));
   gap: 16px;
 }
 .tile {
@@ -263,13 +269,17 @@ main {
   background: var(--card);
   color: var(--text);
   text-decoration: none;
+  grid-column: span 4;
   transition: border-color 0.15s;
+}
+.tile:nth-child(-n + 5) {
+  grid-column: span 5;
 }
 .tile:hover {
   border-color: var(--hue);
 }
-.tile-large {
-  grid-area: span 2 / span 2;
+.tile.tile-large {
+  grid-area: span 2 / span 10;
 }
 .drawing {
   display: flex;
@@ -300,7 +310,7 @@ main {
   flex: none;
   flex-direction: column;
   gap: 1px;
-  padding: 11px 16px 13px;
+  padding: 11px 14px 13px;
   font-size: 13px;
 }
 .tile-title {
@@ -659,15 +669,22 @@ iframe {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 980px) {
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .tile .area {
+@media (max-width: 1360px) {
+  .tile:not(.tile-large) .area {
     display: none;
   }
-  .tile-large .area {
-    display: inline;
+}
+
+@media (max-width: 980px) {
+  /* The large tile has a row of its own, and three share each of the others. */
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tile:nth-child(n) {
+    grid-column: auto;
+  }
+  .tile.tile-large {
+    grid-area: auto / span 3;
   }
 }
 
@@ -685,7 +702,7 @@ iframe {
     flex-direction: row;
     align-items: center;
   }
-  .tile-large {
+  .tile.tile-large {
     grid-area: auto;
   }
   .tile .drawing {

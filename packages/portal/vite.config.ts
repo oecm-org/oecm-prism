@@ -13,7 +13,10 @@ const server = `http://localhost:${process.env.PRISM_PORT ?? 8080}`;
 /** The packages whose code is in the build; their licenses go with it. */
 const BUNDLED = [
   '@asyncapi/react-component',
+  '@dbml/parse',
+  '@xyflow/react',
   'bpmn-js',
+  'elkjs',
   'graphql-voyager',
   'react',
   'react-dom',

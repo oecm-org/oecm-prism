@@ -123,6 +123,21 @@ describe('Prism', () => {
     });
   });
 
+  it('offers a viewer only the files in which it has something to show', async () => {
+    const config = await testConfig();
+    const stores = { empty: 'Project "empty" {\n}\n', orders: 'Table orders {\n  id int\n}\n' };
+    await write(config.model, { 'oecm.json': model({ name: 'Stores', stores }) });
+    const prism = await start(config);
+    const state = () => prism.store.state;
+    const ready = await until(state, (now) => viewer(now, 'dbml').status === 'ready');
+    expect(viewer(ready, 'dbml').entries).toMatchObject([{ label: 'orders.dbml' }]);
+
+    await write(config.model, {
+      'oecm.json': model({ name: 'Stores', stores: { empty: stores.empty } }),
+    });
+    await until(state, (now) => viewer(now, 'dbml').status === 'empty');
+  });
+
   it('sends the lineage to Marquez when it answers, and again after every change', async () => {
     const calls: string[] = [];
     let answers = false;

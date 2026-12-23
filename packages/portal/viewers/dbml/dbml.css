@@ -1,0 +1,270 @@
+:root {
+  color-scheme: light dark;
+
+  --page: light-dark(#f4f5f8, #0f1218);
+  --card: light-dark(#ffffff, #191d26);
+  --line: light-dark(#dfe2e9, #2b313e);
+  --text: light-dark(#161b28, #e9ebf1);
+  --quiet: light-dark(#586074, #a0a8ba);
+  --hue: light-dark(#23875a, #58c391);
+  --head: light-dark(#e3f3ea, #1c3329);
+  --mark: light-dark(#eef8f2, #1f2d2a);
+  --route: light-dark(#7c869b, #8791a7);
+  --flow: light-dark(#b06a12, #e0a452);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+body {
+  background: var(--page);
+  color: var(--text);
+}
+#viewer {
+  /* The fonts that the layout measures with. */
+  --font-name: 600 13px system-ui, sans-serif;
+  --font-text: 13px system-ui, sans-serif;
+  --font-code: 12px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  font: var(--font-text);
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+h1,
+h2 {
+  font: var(--font-name);
+}
+code {
+  font: var(--font-code);
+}
+.quiet {
+  color: var(--quiet);
+}
+
+.about {
+  display: flex;
+  gap: 8px;
+  max-width: calc(100% - 30px);
+  box-sizing: border-box;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  white-space: nowrap;
+}
+.about p {
+  overflow: hidden;
+  max-width: 80ch;
+  padding-left: 9px;
+  border-left: 1px solid var(--line);
+  color: var(--quiet);
+  text-overflow: ellipsis;
+}
+
+.group {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 10px 14px;
+  border: 1.5px dashed color-mix(in srgb, var(--hue) 45%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--hue) 5%, transparent);
+}
+.group h2 {
+  color: var(--hue);
+}
+
+.box {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 3px rgb(0 0 0 / 0.08);
+  cursor: default;
+  transition: opacity 0.12s;
+}
+.box[data-state='dim'] {
+  opacity: 0.4;
+}
+.box header {
+  padding: 0 12px;
+  background: var(--head);
+  box-shadow: inset 0 2px var(--hue);
+}
+.box[data-kind='enum'] header {
+  background: none;
+  box-shadow: inset 0 -1px var(--line);
+}
+.box h2 {
+  line-height: var(--height-head);
+}
+.box header p {
+  height: var(--height-note);
+  margin-top: -5px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.box h2,
+.box header p,
+.row .name,
+.rules li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--height-row);
+  padding-right: 10px;
+}
+.row[data-lit] {
+  background: var(--mark);
+}
+.row:focus-visible {
+  outline: 2px solid var(--hue);
+  outline-offset: -2px;
+}
+.row .key {
+  flex: none;
+  width: 30px;
+  color: var(--hue);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+.box[data-kind='enum'] .key {
+  width: 12px;
+}
+.row .name {
+  flex: 1;
+}
+.row[data-noted] .name {
+  text-decoration: underline dotted var(--quiet);
+  text-underline-offset: 3px;
+}
+.row code {
+  flex: none;
+  max-width: 60%;
+  margin-left: 12px;
+  overflow: hidden;
+  color: var(--quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row abbr {
+  text-decoration: none;
+}
+.rules {
+  box-sizing: border-box;
+  padding: calc(var(--height-pad) / 2) 12px;
+  border-top: 1px solid var(--line);
+}
+.rules li {
+  height: var(--height-rule);
+  color: var(--quiet);
+  font: var(--font-code);
+  font-size: 11px;
+  line-height: var(--height-rule);
+}
+.sticky {
+  box-sizing: border-box;
+  height: 100%;
+  padding: calc(var(--height-pad) + 5px) 14px;
+  border-radius: 3px;
+  background: light-dark(#fff3c4, #4a4022);
+  line-height: var(--height-sticky);
+  white-space: pre-wrap;
+}
+
+.lines {
+  position: absolute;
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+}
+.line {
+  fill: none;
+  stroke: var(--route);
+  stroke-width: 1.4;
+}
+.line circle {
+  fill: var(--page);
+}
+.line[data-loose] > path:first-child {
+  stroke-dasharray: 6 4;
+}
+.line[data-kind='enum'] {
+  stroke-dasharray: 2 4;
+  stroke-width: 1.2;
+}
+.line[data-kind='dep'] {
+  stroke: var(--flow);
+}
+.line .arrow {
+  fill: var(--flow);
+}
+.line[data-state='dim'] {
+  opacity: 0.25;
+}
+.line[data-state='lit'] {
+  stroke: var(--hue);
+  stroke-width: 2.2;
+}
+.line[data-kind='dep'][data-state='lit'] {
+  stroke: var(--flow);
+}
+
+.card {
+  position: fixed;
+  z-index: 10;
+  max-width: 260px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  pointer-events: none;
+}
+.card code,
+.card li {
+  color: var(--quiet);
+}
+.card p {
+  margin: 4px 0;
+}
+
+.react-flow {
+  --xy-background-color: var(--page);
+  --xy-background-pattern-color: var(--line);
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--mark);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--line);
+  --xy-minimap-background-color: var(--card);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--page) 70%, transparent);
+  --xy-attribution-background-color: transparent;
+}
+.react-flow__attribution a {
+  color: var(--quiet);
+}
+.mini-box {
+  fill: var(--hue);
+  fill-opacity: 0.55;
+}
+.mini-area {
+  fill: var(--hue);
+  fill-opacity: 0.12;
+}

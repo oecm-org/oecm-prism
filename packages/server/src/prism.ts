@@ -10,7 +10,13 @@ import { Latest } from './latest.ts';
 import { lineageEntries, sendLineage, type LineageEvent } from './marquez.ts';
 import { readParts } from './parts.ts';
 import { publish } from './publish.ts';
-import { initialViewers, VIEWERS, type ServiceViewer, type Viewer } from './registry.ts';
+import {
+  initialViewers,
+  VIEWERS,
+  type FileViewer,
+  type ServiceViewer,
+  type Viewer,
+} from './registry.ts';
 import { buildSite, SITES } from './sites.ts';
 import type { FormatState, ViewerState } from './state.ts';
 import { Store } from './store.ts';
@@ -169,14 +175,14 @@ export class Prism {
       const revision = read.map((format) => format.revision).join('-');
       const empty = read.every(({ files }) => files.length === 0);
       if (viewer.kind === 'files') {
-        const entries = read.flatMap(({ id, files }) =>
-          files
-            .filter(({ path }) => viewer.opens(path))
-            .map(({ path }) => ({
-              label: id === 'documents' ? `${path} (document)` : path,
-              path: exportPath(id, path),
-            })),
-        );
+        const files = read.flatMap(({ id, files }) => files.map(({ path }) => ({ id, path })));
+        const shown = await Promise.all(files.map((file) => this.#shows(viewer, file)));
+        const entries = files
+          .filter((_, index) => shown[index])
+          .map(({ id, path }) => ({
+            label: id === 'documents' ? `${path} (document)` : path,
+            path: exportPath(id, path),
+          }));
         const status = entries.length === 0 ? 'empty' : 'ready';
         this.#change(viewer.id, { status, entries, revision });
       } else if (viewer.kind === 'site') {
@@ -204,6 +210,12 @@ export class Prism {
         this.#delays.set(viewer.id, setTimeout(finish, viewer.delay));
       }
     }
+  }
+
+  async #shows(viewer: FileViewer, { id, path }: { id: string; path: string }): Promise<boolean> {
+    if (!viewer.opens(path)) return false;
+    if (viewer.shows === undefined) return true;
+    return viewer.shows(await readFile(join(this.#config.exports, id, path), 'utf8'));
   }
 
   async #runSite(id: string, revision: string, signal: AbortSignal): Promise<void> {
