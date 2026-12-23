@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 
 export type {
   FormatState,
+  ModelChoice,
   ModelState,
   PrismState,
   ViewerEntry,
@@ -62,6 +63,10 @@ export function useConnection(): Connection {
 
 export async function exportAgain(): Promise<void> {
   await fetch('/api/export', { method: 'POST' });
+}
+
+export async function showModel(id: string): Promise<void> {
+  await fetch(`/api/model?id=${encodeURIComponent(id)}`, { method: 'POST' });
 }
 
 export const STATUS: Readonly<Record<ViewerState['status'], string>> = {

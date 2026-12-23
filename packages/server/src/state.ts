@@ -11,6 +11,14 @@ export interface Problem {
   location?: string;
 }
 
+/** A model that can be shown. */
+export interface ModelChoice {
+  id: string;
+  name: string;
+  /** Whether it is one of the examples, and not the model of the user. */
+  example: boolean;
+}
+
 export interface ModelState {
   /**
    * - `waiting`: nothing was read yet;
@@ -107,6 +115,9 @@ export interface Part {
 
 export interface PrismState {
   parts: Part[];
+  /** The models to choose from, and the one that is shown. */
+  models: ModelChoice[];
+  shown: string;
   model: ModelState;
   formats: FormatState[];
   viewers: ViewerState[];

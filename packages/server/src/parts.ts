@@ -7,7 +7,7 @@ import type { Part } from './state.ts';
 
 const PRISM = resolve(import.meta.dirname, '../../..');
 
-export async function readParts({ tools, domainMap }: Config): Promise<Part[]> {
+export async function readParts({ tools, domainMap, examples }: Config): Promise<Part[]> {
   const part = async (name: string, directory: string): Promise<Part> => ({
     name,
     homepage: `https://github.com/apostx/${name}`,
@@ -18,6 +18,7 @@ export async function readParts({ tools, domainMap }: Config): Promise<Part[]> {
     part('oecm-prism', PRISM),
     part('oecm-tools', tools),
     part('domain-map', domainMap),
+    part('oecm-examples', examples),
   ]);
 }
 

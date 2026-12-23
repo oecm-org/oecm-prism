@@ -4,7 +4,9 @@ import {
   canOpen,
   count,
   exportAgain,
+  showModel,
   STATUS,
+  type ModelChoice,
   type ModelState,
   type PrismState,
   type ViewerState,
@@ -24,6 +26,7 @@ export function Home({ state, active }: { state: PrismState; active: boolean }) 
           <ModelStatus state={state} />
         </div>
         <div className="home-actions">
+          {state.models.length > 1 && <Models state={state} />}
           <Link href={filesAddress()} className="button">
             <FilesIcon /> Files
           </Link>
@@ -74,6 +77,27 @@ export function Home({ state, active }: { state: PrismState; active: boolean }) 
         {formats.length === 0 && <span>Nothing exported yet</span>}
       </footer>
     </div>
+  );
+}
+
+/** Changes to one of the examples, and back. */
+function Models({ state: { models, shown } }: { state: PrismState }) {
+  const option = ({ id, name }: ModelChoice) => (
+    <option key={id} value={id}>
+      {name}
+    </option>
+  );
+  return (
+    <select
+      className="button"
+      aria-label="Model"
+      title="Model"
+      value={shown}
+      onChange={(event) => void showModel(event.target.value)}
+    >
+      {models.filter(({ example }) => !example).map(option)}
+      <optgroup label="Examples">{models.filter(({ example }) => example).map(option)}</optgroup>
+    </select>
   );
 }
 

@@ -1,6 +1,7 @@
 // The settings of the server, from environment variables. The defaults suit a checkout next to
 // those of oecm-tools and domain-map; the image sets its own.
 
+import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const REPOSITORY = resolve(import.meta.dirname, '../../..');
@@ -21,8 +22,10 @@ export interface Config {
   host: string;
   /** The names that requests may address this server by; "*" for any. */
   allowedHosts: string[];
-  /** The directory with the model. */
+  /** The directory with the model of the user. */
   model: string;
+  /** Whether there is one: it was named, or the default directory exists. */
+  hasModel: boolean;
   /** The root document in it; without it, the first of oecm.yaml, oecm.yml and oecm.json. */
   modelFile: string | undefined;
   /** Where the exports are written, a directory for each format. */
@@ -31,6 +34,8 @@ export interface Config {
   pollInterval: number;
   /** A checkout of oecm-tools with its dependencies. */
   tools: string;
+  /** A checkout of oecm-examples. */
+  examples: string;
   /** A checkout of domain-map with its dependencies and the built viewer. */
   domainMap: string;
   /** The built portal. */
@@ -67,6 +72,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (/^:?\d+$/.test(address)) return { url: internal, address: `:${address.replace(/^:/, '')}` };
     return { url: internal, address: url(`${name}_ADDRESS`)! };
   };
+  const model = resolve(text('OECM_MODEL_DIR') ?? join(REPOSITORY, 'model'));
   const marquez = service('MARQUEZ');
   const marquezApi = url('MARQUEZ_API_URL');
   if (marquez !== undefined && marquezApi === undefined)
@@ -76,11 +82,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: number('PRISM_PORT', 8080, 0),
     host: text('PRISM_LISTEN') ?? '127.0.0.1',
     allowedHosts: readHosts(env),
-    model: resolve(text('OECM_MODEL_DIR') ?? join(REPOSITORY, 'model')),
+    model,
+    hasModel: text('OECM_MODEL_DIR') !== undefined || existsSync(model),
     modelFile: text('OECM_MODEL_FILE'),
     exports: resolve(text('PRISM_EXPORTS_DIR') ?? join(REPOSITORY, '.prism/exports')),
     pollInterval: number('PRISM_POLL_INTERVAL', 1000, 100),
     tools: resolve(text('OECM_TOOLS_DIR') ?? join(REPOSITORY, '../oecm-tools')),
+    examples: resolve(text('OECM_EXAMPLES_DIR') ?? join(REPOSITORY, '../oecm-examples')),
     domainMap: resolve(text('DOMAIN_MAP_DIR') ?? join(REPOSITORY, '../domain-map')),
     portal: resolve(text('PRISM_PORTAL_DIR') ?? join(REPOSITORY, 'packages/portal/dist')),
     structurizr: service('STRUCTURIZR'),

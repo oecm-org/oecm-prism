@@ -1,4 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { onTestFinished } from 'vitest';
@@ -89,6 +91,7 @@ export async function testConfig(env: Record<string, string> = {}): Promise<Conf
     PRISM_EXPORTS_DIR: join(directory, 'exports'),
     OECM_TOOLS_DIR: await fakeTools(join(directory, 'tools')),
     DOMAIN_MAP_DIR: await fakeDomainMap(join(directory, 'domain-map')),
+    OECM_EXAMPLES_DIR: join(directory, 'examples'),
     PRISM_PORTAL_DIR: join(directory, 'portal'),
     ...env,
   });
@@ -107,4 +110,14 @@ export async function until<Value>(
     if (Date.now() > end) throw new Error(`Still not true: ${JSON.stringify(value, null, 1)}`);
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
+}
+
+/** Starts a server for the length of the test, and says where it is. */
+export async function listen(server: Server): Promise<string> {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  onTestFinished(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }

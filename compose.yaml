@@ -50,6 +50,7 @@ services:
       additional_contexts:
         oecm-tools: ${OECM_TOOLS:-https://github.com/apostx/oecm-tools.git?ref=${OECM_TOOLS_VERSION:-main}&keep-git-dir=true}
         domain-map: ${DOMAIN_MAP:-https://github.com/apostx/domain-map.git?ref=${DOMAIN_MAP_VERSION:-main}&keep-git-dir=true}
+        oecm-examples: ${OECM_EXAMPLES:-https://github.com/apostx/oecm-examples.git?ref=${OECM_EXAMPLES_VERSION:-main}&keep-git-dir=true}
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
       # To read the private repositories. It is not kept in the image.
@@ -62,7 +63,7 @@ services:
     networks:
       - closed
     environment:
-      # Empty without a model of yours: then the example in the image is shown.
+      # Empty without a model of yours: then the examples in the image are shown.
       OECM_MODEL_DIR: ${OECM_MODEL_DIR:+/model}
       OECM_MODEL_FILE: ${OECM_MODEL_FILE:-}
       PRISM_POLL_INTERVAL: ${PRISM_POLL_INTERVAL:-1000}

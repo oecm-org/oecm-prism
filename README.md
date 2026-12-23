@@ -33,7 +33,10 @@ Docker takes everything else from GitHub and builds it.
    docker compose up --build
    ```
 
-Without `OECM_MODEL_DIR`, it shows an example model.
+The first page can also show the models of
+[oecm-examples](https://github.com/apostx/oecm-examples) instead of yours, to see what each viewer
+makes of the same system. After a restart it shows yours again. Without `OECM_MODEL_DIR` there are
+only the examples.
 
 Edit the model while it runs. A saved change is exported within a few seconds; the LikeC4 page takes
 about ten.
@@ -58,8 +61,8 @@ DomainMap changes often, so Prism does not fix its version. You choose when it c
   DOMAIN_MAP_VERSION=main
   ```
 
-`OECM_TOOLS_VERSION` and `OECM_PRISM_VERSION` do the same for the other two. The first page shows
-at its end which commits run.
+`OECM_TOOLS_VERSION`, `OECM_PRISM_VERSION` and `OECM_EXAMPLES_VERSION` do the same for the others. The
+first page shows at its end which commits run.
 
 ## Viewers
 
@@ -167,7 +170,7 @@ header in React, and the pages of the viewers that run in the browser.
 ```sh
 npm ci --ignore-scripts
 npm run build           # the portal
-npm start               # http://localhost:8080, with the model in ./model or OECM_MODEL_DIR
+npm start               # http://localhost:8080, with ./model or OECM_MODEL_DIR, and the examples
 npm run dev:portal      # the portal with hot reload, next to a running server
 npm run typecheck
 npm test                # unit tests
@@ -176,13 +179,16 @@ npm run format
 ```
 
 Without Docker, checkouts of oecm-tools and domain-map are needed next to this one, with their
-dependencies, and for domain-map also `npm run viewer:build` and `npm run likec4:install`. The viewers with a server of their own are
-then left out, unless `STRUCTURIZR_URL` and the like name one ([config.ts](packages/server/src/config.ts)).
+dependencies, and for domain-map also `npm run viewer:build` and `npm run likec4:install`; one of
+oecm-examples brings the examples. The viewers with a server of their own are then left out, unless
+`STRUCTURIZR_URL` and the like name one ([config.ts](packages/server/src/config.ts)).
 
-`OECM_PRISM`, `OECM_TOOLS` and `DOMAIN_MAP` build the image from another source, such as a directory:
+`OECM_PRISM`, `OECM_TOOLS`, `DOMAIN_MAP` and `OECM_EXAMPLES` build the image from another source, such
+as a directory:
 
 ```sh
-OECM_PRISM=. OECM_TOOLS=../oecm-tools DOMAIN_MAP=../domain-map docker compose up --build
+OECM_PRISM=. OECM_TOOLS=../oecm-tools DOMAIN_MAP=../domain-map OECM_EXAMPLES=../oecm-examples \
+  docker compose up --build
 ```
 
 The journeys also run against the services of Compose, on a copy of a model that they may change:
