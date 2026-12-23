@@ -5,6 +5,9 @@ import { join, resolve } from 'node:path';
 
 const REPOSITORY = resolve(import.meta.dirname, '../../..');
 
+/** The names of this computer. No website can take them, and the health check of the image uses one. */
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
 export interface ServiceConfig {
   /** Where this server reaches the service, such as "http://structurizr:8080". */
   url: string;
@@ -72,10 +75,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: number('PRISM_PORT', 8080, 0),
     host: text('PRISM_LISTEN') ?? '127.0.0.1',
-    allowedHosts: (text('PRISM_HOSTS') ?? 'localhost,127.0.0.1,[::1]')
-      .split(',')
-      .map((name) => name.trim().toLowerCase())
-      .filter((name) => name !== ''),
+    allowedHosts: readHosts(env),
     model: resolve(text('OECM_MODEL_DIR') ?? join(REPOSITORY, 'model')),
     modelFile: text('OECM_MODEL_FILE'),
     exports: resolve(text('PRISM_EXPORTS_DIR') ?? join(REPOSITORY, '.prism/exports')),
@@ -87,4 +87,10 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     backstage: service('BACKSTAGE'),
     marquez: marquez === undefined ? undefined : { ...marquez, api: marquezApi! },
   };
+}
+
+/** The names that requests may use: those of this computer, and those that PRISM_HOSTS adds. */
+export function readHosts(env: NodeJS.ProcessEnv): string[] {
+  const added = (env['PRISM_HOSTS'] ?? '').split(',').map((name) => name.trim().toLowerCase());
+  return [...new Set([...LOCAL_HOSTS, ...added])].filter((name) => name !== '');
 }

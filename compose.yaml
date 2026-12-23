@@ -5,10 +5,42 @@
 #
 # This file and the directory of the model are all that is needed: Docker takes the sources from
 # GitHub and builds the image from them.
+#
+# Once it runs, nothing of the model leaves this computer: the network of the containers has no way
+# out, and the gateway tells the browser to send nothing to other servers.
 
 name: oecm-prism
 
 services:
+  # The only container that this computer reaches: each of its ports leads to one of the others. It
+  # holds nothing of the model.
+  gateway:
+    image: oecm-prism
+    # The image is built for prism, below.
+    pull_policy: never
+    command: ['node', 'packages/server/src/gateway-main.ts']
+    init: true
+    read_only: true
+    restart: unless-stopped
+    networks:
+      - closed
+      - entrance
+    ports:
+      - '${PRISM_BIND:-127.0.0.1}:${PRISM_PORT:-8080}:8080'
+      - '${PRISM_BIND:-127.0.0.1}:${STRUCTURIZR_PORT:-8081}:8081'
+      - '${PRISM_BIND:-127.0.0.1}:${MARQUEZ_PORT:-8082}:8082'
+      - '${PRISM_BIND:-127.0.0.1}:${BACKSTAGE_PORT:-8083}:8083'
+    environment:
+      GATEWAY_PRISM: 8080=http://prism:8080
+      GATEWAY_SERVICES: >-
+        8081=http://structurizr:8080
+        8082=http://marquez:3000
+        8083=http://backstage:7007
+      PRISM_HOSTS: ${PRISM_HOSTS:-}
+    healthcheck:
+      # That of the image asks for Prism, which may not run yet.
+      disable: true
+
   # The portal, the exports and the viewers that run in the browser.
   prism:
     image: oecm-prism
@@ -25,14 +57,16 @@ services:
         - GIT_AUTH_TOKEN
     init: true
     restart: unless-stopped
-    ports:
-      - '${PRISM_BIND:-127.0.0.1}:${PRISM_PORT:-8080}:8080'
+    depends_on:
+      - gateway
+    networks:
+      - closed
     environment:
       # Empty without a model of yours: then the example in the image is shown.
       OECM_MODEL_DIR: ${OECM_MODEL_DIR:+/model}
       OECM_MODEL_FILE: ${OECM_MODEL_FILE:-}
       PRISM_POLL_INTERVAL: ${PRISM_POLL_INTERVAL:-1000}
-      PRISM_HOSTS: ${PRISM_HOSTS:-localhost,127.0.0.1,[::1]}
+      PRISM_HOSTS: ${PRISM_HOSTS:-}
       # Where this container reaches each service, and the port where the browser does.
       STRUCTURIZR_URL: http://structurizr:8080
       STRUCTURIZR_ADDRESS: ${STRUCTURIZR_ADDRESS:-:${STRUCTURIZR_PORT:-8081}}
@@ -62,8 +96,8 @@ services:
     restart: unless-stopped
     depends_on:
       - prism
-    ports:
-      - '${PRISM_BIND:-127.0.0.1}:${STRUCTURIZR_PORT:-8081}:8080'
+    networks:
+      - closed
     environment:
       # How often an open diagram looks for a new workspace, in milliseconds.
       STRUCTURIZR_AUTOREFRESHINTERVAL: 2000
@@ -80,8 +114,8 @@ services:
     restart: unless-stopped
     depends_on:
       - marquez-api
-    ports:
-      - '${PRISM_BIND:-127.0.0.1}:${MARQUEZ_PORT:-8082}:3000'
+    networks:
+      - closed
     environment:
       MARQUEZ_HOST: marquez-api
       MARQUEZ_PORT: 5000
@@ -93,6 +127,8 @@ services:
     depends_on:
       marquez-db:
         condition: service_healthy
+    networks:
+      - closed
     environment:
       POSTGRES_HOST: marquez-db
       POSTGRES_PORT: 5432
@@ -102,6 +138,8 @@ services:
   marquez-db:
     image: postgres:16-alpine
     restart: unless-stopped
+    networks:
+      - closed
     environment:
       POSTGRES_USER: marquez
       POSTGRES_PASSWORD: marquez
@@ -128,8 +166,8 @@ services:
       # It gives up on a catalog that is not there when it starts.
       prism:
         condition: service_healthy
-    ports:
-      - '${PRISM_BIND:-127.0.0.1}:${BACKSTAGE_PORT:-8083}:7007'
+    networks:
+      - closed
     environment:
       # Backstage works only under the address that it knows as its own.
       BACKSTAGE_BASE_URL: ${BACKSTAGE_ADDRESS:-http://localhost:${BACKSTAGE_PORT:-8083}}
@@ -195,3 +233,14 @@ volumes:
   exports:
   structurizr:
   marquez:
+
+networks:
+  # Has no way out: neither to the internet, nor to the programs of this computer.
+  closed:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  # Lets this computer in to the gateway. Without masquerading, the internet does not answer it.
+  entrance:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: 'false'

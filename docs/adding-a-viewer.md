@@ -36,10 +36,12 @@ takes its place when it is complete.
 
 For a program with a server, such as Structurizr.
 
-1. Add the service to [compose.yaml](../compose.yaml), with its port on `PRISM_BIND` and a fixed
-   version. Mount the volume `exports` read-only with `nocopy: true`. A service that writes next to
-   its export gets a volume of its own, like Structurizr. Settings that it reads from a file go into
-   `configs`, so that compose.yaml works without the rest of the repository.
+1. Add the service to [compose.yaml](../compose.yaml), with a fixed version and in the network
+   `closed`, which has no way out. It gets a port at `gateway`: one under `ports`, and one in
+   `GATEWAY_SERVICES`, which says where it leads. Mount the volume `exports` read-only with
+   `nocopy: true`. A service that writes next to its export gets a volume of its own, like
+   Structurizr. Settings that it reads from a file go into `configs`, so that compose.yaml works
+   without the rest of the repository.
 2. Add its setting to `Config` in [config.ts](../packages/server/src/config.ts): `<NAME>_URL` is
    where Prism reaches it, `<NAME>_ADDRESS` where the browser does.
 3. In the entry, `health` is a path that answers when the service is ready, `follows` says how its
@@ -50,8 +52,13 @@ For a program with a server, such as Structurizr.
 The page is shown in a frame. A service that forbids that with `X-Frame-Options` or
 `frame-ancestors` has to be configured to allow it.
 
+The gateway gives the pages of the service a policy, by which they load from and send to only the
+service itself ([policy.ts](../packages/server/src/policy.ts)). A service that gets scripts from
+elsewhere, or that calls a server on another port, does not work until it has them at its own address.
+
 ## Checks
 
 Add what the viewer shows of the example model to `VIEWERS` in
 [prism.spec.ts](../e2e/prism.spec.ts). The journeys then open it from its tile, and check that
-it shows a change of the model by itself.
+it shows a change of the model by itself. Another one checks that nothing that its page asks of
+other servers arrives there.

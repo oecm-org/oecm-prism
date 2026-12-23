@@ -1,6 +1,9 @@
+import { once } from 'node:events';
 import { cp, readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page, type Request } from '@playwright/test';
 import type { PrismState, ViewerState } from '../packages/server/src/state.ts';
 import { MODEL } from '../playwright.config.ts';
 
@@ -83,6 +86,54 @@ test('opens every viewer from its tile', async ({ page }) => {
     await open(page, viewer);
     await page.getByRole('link', { name: 'Back to all views' }).click();
   }
+});
+
+test('keeps what the viewers show in the browser', async ({ page }) => {
+  await settled(page, true);
+  // Another server, which counts what reaches it.
+  const reached: string[] = [];
+  const other = createServer((request, response) => {
+    reached.push(`${request.method} ${request.url}`);
+    response.setHeader('access-control-allow-origin', '*').end();
+  });
+  await once(other.listen(0, '127.0.0.1'), 'listening');
+  const address = `http://127.0.0.1:${(other.address() as AddressInfo).port}`;
+  // What the viewers ask of other servers by themselves, such as a font.
+  const asked: Request[] = [];
+  page.on('request', (request) => {
+    const { protocol, hostname } = new URL(request.url());
+    if (/^(http|ws)/.test(protocol) && hostname !== 'localhost') asked.push(request);
+  });
+
+  await page.goto('/');
+  for (const viewer of (await state(page)).viewers) {
+    if (viewer.status === 'offline') continue;
+    await open(page, viewer);
+    await frame(page, viewer.title)
+      .locator('body')
+      .evaluate(async (_body, url) => {
+        navigator.sendBeacon(`${url}/beacon`, 'model');
+        new Image().src = `${url}/picture?model`;
+        await fetch(`${url}/fetch`, { method: 'POST', body: 'model' }).catch(() => {});
+      }, `${address}/${viewer.id}`);
+    await page.getByRole('link', { name: 'Back to all views' }).click();
+  }
+  // The portal does not let the frame leave for another server either.
+  await page.goto('/view/bpmn');
+  const body = frame(page, 'bpmn.io').locator('body');
+  await expect(body).toContainText(VIEWERS['bpmn']!.from);
+  await body.evaluate((_body, url) => location.assign(url), `${address}/leave?model`);
+  await expect(body).not.toContainText(VIEWERS['bpmn']!.from);
+
+  // Without a policy, a request does arrive.
+  await (await page.context().newPage()).goto(`${address}/check`);
+  expect(reached.filter((request) => !request.includes('favicon'))).toEqual(['GET /check']);
+  expect(
+    asked
+      .filter((request) => request.failure()?.errorText !== 'csp')
+      .map((request) => request.url()),
+  ).toEqual([]);
+  other.close();
 });
 
 test('changes the viewer from the list in the header', async ({ page }) => {

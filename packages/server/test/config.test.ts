@@ -26,6 +26,15 @@ describe('readConfig', () => {
     expect(readConfig({ OECM_MODEL_FILE: '', PRISM_PORT: ' ' })).toEqual(readConfig({}));
   });
 
+  it('adds names to those of this computer, which the health check of the image needs', () => {
+    const local = ['localhost', '127.0.0.1', '[::1]'];
+    expect(readConfig({}).allowedHosts).toEqual(local);
+    expect(readConfig({ PRISM_HOSTS: 'Prism.example.com, localhost' }).allowedHosts).toEqual([
+      ...local,
+      'prism.example.com',
+    ]);
+  });
+
   it('names the variable that is wrong', () => {
     expect(() => readConfig({ PRISM_PORT: 'http' })).toThrow(ConfigError);
     expect(() => readConfig({ PRISM_POLL_INTERVAL: '5' })).toThrow('PRISM_POLL_INTERVAL');
