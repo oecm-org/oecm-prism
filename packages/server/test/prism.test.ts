@@ -1,5 +1,4 @@
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -8,16 +7,7 @@ import { createHttpServer } from '../src/http.ts';
 import { readParts } from '../src/parts.ts';
 import { Prism } from '../src/prism.ts';
 import type { PrismState, ViewerState } from '../src/state.ts';
-import { testConfig, until, write } from './helpers.ts';
-
-async function listen(server: Server): Promise<string> {
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  onTestFinished(() => {
-    server.close();
-    server.closeAllConnections();
-  });
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-}
+import { listen, testConfig, until, write } from './helpers.ts';
 
 async function start(config: Config): Promise<Prism> {
   const prism = new Prism(config);
@@ -76,7 +66,7 @@ describe('Prism', () => {
 
   it('says which versions it runs with, as far as they are known', async () => {
     const config = await testConfig();
-    const [prism, tools, domainMap] = await readParts(config);
+    const [prism, tools, domainMap, examples] = await readParts(config);
     expect(prism).toMatchObject({ name: 'oecm-prism', version: expect.stringMatching(/^\d/) });
     expect(tools).toEqual({
       name: 'oecm-tools',
@@ -85,7 +75,8 @@ describe('Prism', () => {
       revision: '0123abcd'.repeat(5),
     });
     expect(domainMap).toMatchObject({ version: undefined, revision: undefined });
-    expect((await start(config)).store.state.parts).toEqual([prism, tools, domainMap]);
+    expect(examples).toMatchObject({ name: 'oecm-examples', version: undefined });
+    expect((await start(config)).store.state.parts).toEqual([prism, tools, domainMap, examples]);
 
     // After "git gc" a branch is in one file with the others, and a checked out tag is a commit.
     const commit = 'ab'.repeat(20);
@@ -120,6 +111,70 @@ describe('Prism', () => {
     expect(failed.formats.find(({ id }) => id === 'sql')).toMatchObject({
       files: [{ path: 'a.sql' }],
       problems: [{ code: 'export-failed', message: 'no such type' }],
+    });
+  });
+
+  it('shows an example instead of the model, and nothing of the one before', async () => {
+    const config = await testConfig();
+    await write(config.model, { 'oecm.json': model({ name: 'Mine', apis: ['a'] }) });
+    await write(config.examples, {
+      'models/shop/oecm.yaml': model({ name: 'Shop', apis: ['orders', 'stock'] }),
+      'models/bank/oecm.yaml': model({ name: 'Unreadable' }),
+      'models/README.md': 'not a model',
+    });
+    const prism = await start(config);
+    const state = () => prism.store.state;
+    const settled = (name: string) =>
+      until(
+        state,
+        ({ model, busy, viewers }) =>
+          model.name === name &&
+          !busy &&
+          viewers.every(({ status }) => !['waiting', 'updating'].includes(status)),
+      );
+    const mine = await settled('Mine');
+    expect(mine.shown).toBe('own');
+    expect(mine.models.map(({ id }) => id)).toEqual(['own', 'example-bank', 'example-shop']);
+
+    expect(prism.show('example-shop')).toBe(true);
+    expect(state()).toMatchObject({ shown: 'example-shop', model: { status: 'waiting' } });
+    const shop = await settled('Shop');
+    expect(viewer(shop, 'swagger-ui').entries).toHaveLength(2);
+    expect(await readFile(join(prism.site('likec4')!, 'index.html'), 'utf8')).toBe('site of Shop');
+
+    // A viewer that cannot open it has nothing to show, rather than the example before it.
+    prism.show('example-bank');
+    const bank = await settled('Unreadable');
+    expect(viewer(bank, 'domain-map')).toMatchObject({ status: 'failed', entries: [] });
+    expect(prism.site('domain-map')).toBeUndefined();
+
+    // Chosen one after the other, only the last one counts.
+    prism.show('example-shop');
+    prism.show('own');
+    await settled('Mine');
+    await write(config.model, { 'oecm.json': model({}) });
+    await until(state, ({ model }) => model.status === 'invalid');
+    expect(viewer(state(), 'swagger-ui')).toMatchObject({ status: 'ready' });
+    prism.show('example-shop');
+    await settled('Shop');
+    prism.show('own');
+    const invalid = await until(state, ({ model }) => model.status === 'invalid');
+    expect(invalid.formats).toEqual([]);
+    expect(viewer(invalid, 'swagger-ui')).toMatchObject({ status: 'waiting', entries: [] });
+    expect(prism.show('example-other')).toBe(false);
+  });
+
+  it('shows an example when there is no model', async () => {
+    const config = { ...(await testConfig()), hasModel: false };
+    await write(config.examples, { 'models/shop/oecm.yaml': model({ name: 'Shop' }) });
+    const prism = await start(config);
+    await until(
+      () => prism.store.state,
+      (now) => now.model.name === 'Shop',
+    );
+    expect(prism.store.state).toMatchObject({
+      shown: 'example-shop',
+      models: [{ id: 'example-shop', example: true }],
     });
   });
 
@@ -234,6 +289,13 @@ describe('the HTTP server', () => {
     ])
       expect((await get(path)).status, path).toBe(404);
     expect((await get('/%zz')).status).toBe(400);
+
+    const choose = (id: string, origin: string) =>
+      get(`/api/model?id=${id}`, { method: 'POST', headers: { origin } });
+    expect((await choose('own', url)).status).toBe(202);
+    expect((await choose('other', url)).status).toBe(404);
+    expect((await choose('own', 'https://example.com')).status).toBe(403);
+    expect((await get('/api/model')).status).toBe(405);
     expect((await get('/', { method: 'DELETE' })).status).toBe(405);
   });
 

@@ -66,6 +66,13 @@ async function handle(
     response.writeHead(202).end();
     return;
   }
+  if (path === '/api/model') {
+    if (request.method !== 'POST') return notAllowed(response, 'POST');
+    if (!sameOrigin(request, host)) return fail(response, 403, 'Only the portal may ask for this');
+    if (!prism.show(query.get('id') ?? '')) return fail(response, 404, 'There is no such model');
+    response.writeHead(202).end();
+    return;
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') return notAllowed(response, 'GET');
   if (path === '/api/state') return sendJson(response, prism.store.state);
   if (path === '/api/events') return sendEvents(prism, request, response);

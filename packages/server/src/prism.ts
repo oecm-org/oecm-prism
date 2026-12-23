@@ -8,6 +8,7 @@ import type { Config } from './config.ts';
 import { emptyModel, type WorkerReport, type WorkerRequest } from './export-worker.ts';
 import { Latest } from './latest.ts';
 import { lineageEntries, sendLineage, type LineageEvent } from './marquez.ts';
+import { readSources, type Source } from './models.ts';
 import { readParts } from './parts.ts';
 import { publish } from './publish.ts';
 import {
@@ -39,6 +40,10 @@ export class Prism {
   /** Whether each service answered the last time. */
   readonly #online = new Map<string, boolean>();
   readonly #stop = new AbortController();
+  #sources: Source[] = [];
+  /** The model that is to be shown, and the one that the last export was of. */
+  #source: Source | undefined;
+  #exported: Source | undefined;
   #watcher: Watcher | undefined;
   #healthTimer: NodeJS.Timeout | undefined;
 
@@ -47,6 +52,8 @@ export class Prism {
     this.#work = join(config.exports, '.prism');
     this.store = new Store({
       parts: [],
+      models: [],
+      shown: '',
       model: emptyModel('waiting'),
       formats: [],
       viewers: initialViewers(config),
@@ -59,10 +66,26 @@ export class Prism {
   }
 
   async start(): Promise<void> {
-    this.store.update({ parts: await readParts(this.#config) });
+    this.#sources = await readSources(this.#config);
+    this.store.update({
+      parts: await readParts(this.#config),
+      models: this.#sources.map(({ id, name, example }) => ({ id, name, example })),
+    });
     await rm(join(this.#work, 'sites'), { recursive: true, force: true });
-    this.#watcher = watch(this.#config.model, this.#config.pollInterval, () => this.export());
+    this.show(this.#sources[0]!.id);
     void this.#checkHealth();
+  }
+
+  /** Changes to another model; false when there is none with that id. */
+  show(id: string): boolean {
+    const source = this.#sources.find((candidate) => candidate.id === id);
+    if (source === undefined) return false;
+    if (source === this.#source) return true;
+    this.#source = source;
+    this.store.update({ shown: id, model: emptyModel('waiting') });
+    this.#watcher?.stop();
+    this.#watcher = watch(source.directory, this.#config.pollInterval, () => this.export());
+    return true;
   }
 
   stop(): void {
@@ -70,6 +93,7 @@ export class Prism {
     this.#watcher?.stop();
     clearTimeout(this.#healthTimer);
     for (const delay of this.#delays.values()) clearTimeout(delay);
+    this.#delays.clear();
     this.#export.stop();
     this.#lineage.stop();
     for (const site of this.#sites.values()) site.stop();
@@ -88,25 +112,31 @@ export class Prism {
   async #runExport(signal: AbortSignal): Promise<void> {
     const started = performance.now();
     const staging = join(this.#work, 'staging');
+    const source = this.#source!;
+    if (this.#exported !== undefined && this.#exported !== source) await this.#clear();
+    this.#exported = source;
     this.store.update({ busy: true });
     try {
       await rm(staging, { recursive: true, force: true });
       const report = await runWorker(
         {
-          model: this.#config.model,
-          modelFile: this.#config.modelFile,
+          model: source.directory,
+          modelFile: source.file,
           tools: this.#config.tools,
           staging,
           cache: join(this.#work, 'cache'),
         },
         signal,
       );
+      // Another model was chosen meanwhile, and its export comes next.
+      if (source !== this.#source) return;
       if (report.formats !== undefined) {
         const formats: FormatState[] = [];
         for (const format of report.formats)
           formats.push(await this.#publish(format, join(staging, format.id)));
         this.store.update({ formats });
         await this.#updateViewers(formats);
+        if (source !== this.#source) return;
       }
       this.store.update({
         model: report.model,
@@ -116,7 +146,7 @@ export class Prism {
       const { status, name, problemCount } = report.model;
       console.log(`Model ${name ?? ''} is ${status} (${problemCount} problems)`);
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted || source !== this.#source) return;
       console.error(error);
       const message = `The export stopped: ${(error as Error).message}. The log of the server has the details.`;
       this.store.update({
@@ -130,6 +160,27 @@ export class Prism {
       await rm(staging, { recursive: true, force: true }).catch(() => {});
       this.store.update({ busy: false });
     }
+  }
+
+  /** Forgets what the viewers show, which is of another model than the one that comes now. */
+  async #clear(): Promise<void> {
+    for (const delay of this.#delays.values()) clearTimeout(delay);
+    this.#delays.clear();
+    this.store.update({
+      formats: [],
+      viewers: this.store.state.viewers.map(({ message, ...viewer }) => ({
+        ...viewer,
+        entries: [],
+        ...(viewer.status === 'offline' && message !== undefined
+          ? { message }
+          : { status: 'waiting' }),
+        // What a service has read stays there until it reads the new export.
+        ...(viewer.kind === 'service' ? {} : { revision: '' }),
+      })),
+    });
+    const sites = [...this.#siteDirectories.values()];
+    this.#siteDirectories.clear();
+    await Promise.all(sites.map((site) => rm(site, { recursive: true, force: true })));
   }
 
   /** Publishes the files of one format; when that fails, the files before stay. */
@@ -192,22 +243,30 @@ export class Prism {
       } else if (viewer.config === 'marquez') {
         const events = empty ? [] : await this.#readLineage(read[0]!);
         const entries = lineageEntries(events);
-        const changed = state.revision !== revision || state.status === 'failed';
+        const changed = state.revision !== revision || ['waiting', 'failed'].includes(state.status);
         this.#change(viewer.id, { entries });
         if (changed) this.#lineage.request(revision);
       } else {
         const entries = empty ? [] : [{ label: viewer.title, path: viewer.path }];
         const ready = { revision, ...this.#serviceStatus(viewer, empty) };
         clearTimeout(this.#delays.get(viewer.id));
-        const changed = state.revision !== '' && state.revision !== revision;
+        this.#delays.delete(viewer.id);
+        const changed =
+          state.revision !== '' && (state.revision !== revision || state.status === 'waiting');
         if (viewer.delay === undefined || !changed || ready.status === 'offline') {
           this.#change(viewer.id, { ...ready, entries });
           continue;
         }
         this.#change(viewer.id, { status: 'updating', entries });
-        const finish = (): void =>
+        const delay = setTimeout(async () => {
+          await viewer
+            .settle?.(this.#config[viewer.config]!.url)
+            .catch((error: Error) => console.error(`${viewer.title}: ${error.message}`));
+          // Another export came meanwhile, and has a delay of its own.
+          if (this.#delays.get(viewer.id) !== delay) return;
           this.#change(viewer.id, { revision, ...this.#serviceStatus(viewer, empty) });
-        this.#delays.set(viewer.id, setTimeout(finish, viewer.delay));
+        }, viewer.delay);
+        this.#delays.set(viewer.id, delay);
       }
     }
   }
@@ -219,6 +278,7 @@ export class Prism {
   }
 
   async #runSite(id: string, revision: string, signal: AbortSignal): Promise<void> {
+    const source = this.#exported;
     const previous = this.site(id);
     this.#change(id, { status: previous === undefined ? 'waiting' : 'updating' });
     // A directory of its own each time, since the one before is served until this one is complete.
@@ -227,10 +287,11 @@ export class Prism {
       const model = join(this.#config.exports, 'oecm', 'oecm.json');
       await buildSite(SITES[id]!, this.#config.domainMap, model, directory, signal);
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted || source !== this.#exported) return;
       this.#change(id, { status: 'failed', revision, message: (error as Error).message });
       return;
     }
+    if (source !== this.#exported) return rm(directory, { recursive: true, force: true });
     this.#siteDirectories.set(id, directory);
     this.#change(id, {
       status: this.#sites.get(id)!.waiting ? 'updating' : 'ready',
@@ -252,15 +313,17 @@ export class Prism {
     const format = this.store.state.formats.find(({ id }) => id === 'openlineage');
     // Without an answer yet, it is sent as soon as there is one.
     if (service === undefined || format === undefined || !this.#online.get('marquez')) return;
+    const source = this.#exported;
     const viewer = this.#viewer('marquez')!;
     this.#change('marquez', { status: viewer.revision === '' ? 'waiting' : 'updating' });
     try {
       const events = await this.#readLineage(format);
       const record = join(this.#work, 'records', 'marquez.namespaces.json');
       await sendLineage(service.api, events, record, signal);
+      if (source !== this.#exported) return;
       this.#change('marquez', { status: events.length === 0 ? 'empty' : 'ready', revision });
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted || source !== this.#exported) return;
       const message = `The lineage could not be sent to Marquez: ${(error as Error).message}`;
       this.#change('marquez', { status: 'failed', revision, message });
     }

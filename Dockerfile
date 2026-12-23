@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # The portal, the exporters of oecm-tools and the viewers that need no server of their own. The
-# sources of oecm-tools and domain-map come in as the build contexts "oecm-tools" and "domain-map",
-# which compose.yaml sets.
+# sources of oecm-tools, domain-map and oecm-examples come in as build contexts of these names, which
+# compose.yaml sets.
 
 ARG NODE_IMAGE=node:24-bookworm-slim
 
@@ -48,6 +48,8 @@ COPY --from=oecm-tools .gi[t]/HEAD .gi[t]/packed-refs /oecm-tools/.git/
 COPY --from=oecm-tools .gi[t]/refs/heads /oecm-tools/.git/refs/heads/
 COPY --from=domain-map .gi[t]/HEAD .gi[t]/packed-refs /domain-map/.git/
 COPY --from=domain-map .gi[t]/refs/heads /domain-map/.git/refs/heads/
+COPY --from=oecm-examples .gi[t]/HEAD .gi[t]/packed-refs /oecm-examples/.git/
+COPY --from=oecm-examples .gi[t]/refs/heads /oecm-examples/.git/refs/heads/
 
 FROM ${NODE_IMAGE}
 WORKDIR /opt/oecm-prism
@@ -57,14 +59,15 @@ ENV NODE_ENV=production \
     OECM_MODEL_DIR=/model \
     PRISM_EXPORTS_DIR=/exports \
     OECM_TOOLS_DIR=/opt/oecm-tools \
-    DOMAIN_MAP_DIR=/opt/domain-map
+    DOMAIN_MAP_DIR=/opt/domain-map \
+    OECM_EXAMPLES_DIR=/opt/oecm-examples
 COPY --from=tools /opt/oecm-tools /opt/oecm-tools
 COPY --from=map /opt/domain-map /opt/domain-map
 COPY package.json LICENSE NOTICE ./
 COPY packages/server packages/server
 COPY --from=portal /opt/oecm-prism/packages/portal/dist packages/portal/dist
-# Shown when there is no other model: the default of the server is a directory next to it.
-COPY --from=tools /opt/oecm-tools/packages/specification/examples/platform model
+COPY --from=oecm-examples package.json LICENSE NOTICE /opt/oecm-examples/
+COPY --from=oecm-examples models /opt/oecm-examples/models
 COPY --from=commits / /opt/
 # New volumes take over these owners and modes. Structurizr runs as another user, and writes the
 # layout of its diagrams next to the workspace that is exported for it.

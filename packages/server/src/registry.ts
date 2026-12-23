@@ -1,5 +1,6 @@
 // The viewers that the portal offers. Adding one starts here; docs/adding-a-viewer.md has the steps.
 
+import { forgetOrphans } from './backstage.ts';
 import type { Config } from './config.ts';
 import type { ViewerState } from './state.ts';
 
@@ -43,6 +44,8 @@ export interface ServiceViewer extends Common {
   follows: ViewerState['follows'];
   /** How long it takes to read a new export at most, in milliseconds, if it cannot tell. */
   delay?: number;
+  /** What is left to do after that, given where the service is. */
+  settle?(url: string): Promise<void>;
   /** What to do when it does not answer. */
   start: string;
 }
@@ -166,6 +169,7 @@ export const VIEWERS: readonly Viewer[] = [
     follows: 'notice',
     // It reads the catalog every five seconds or so (compose.yaml).
     delay: 9000,
+    settle: forgetOrphans,
     start: starts('backstage'),
   },
 ];

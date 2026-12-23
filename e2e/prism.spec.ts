@@ -44,14 +44,14 @@ async function state(page: Page): Promise<PrismState> {
 }
 
 /** Waits until the model of the test was exported, and with `all`, until every viewer shows it. */
-async function settled(page: Page, all = false): Promise<void> {
+async function settled(page: Page, all = false, shown = name): Promise<void> {
   await expect
     .poll(async () => {
       const { model, busy, viewers } = await state(page);
       const pending = viewers.filter(({ status }) => ['waiting', 'updating'].includes(status));
       return [model.name, model.status, busy, all ? pending.map(({ id }) => id) : []];
     })
-    .toEqual([name, 'valid', false, []]);
+    .toEqual([shown, 'valid', false, []]);
 }
 
 const frame = (page: Page, title: string): FrameLocator =>
@@ -140,6 +140,44 @@ test('keeps what the viewers show in the browser', async ({ page }) => {
       .map((request) => request.url()),
   ).toEqual([]);
   other.close();
+});
+
+test('shows an example in every viewer, and then the model again', async ({ page }) => {
+  await settled(page, true);
+  await page.goto('/');
+  // Open before the change, so that it has to leave the model that it shows.
+  await open(
+    page,
+    (await state(page)).viewers.find(({ id }) => id === 'swagger-ui')!,
+  );
+  await page.getByRole('link', { name: 'Back to all views' }).click();
+
+  const models = page.getByRole('combobox', { name: 'Model' });
+  await models.selectOption({ label: 'Online grocery' });
+  await expect(page.getByRole('heading', { name: 'Online grocery', level: 1 })).toBeVisible();
+  await settled(page, true, 'Online grocery (demo)');
+  for (const { status, title } of (await state(page)).viewers)
+    expect(['ready', 'offline'], title).toContain(status);
+  await page.getByRole('link', { name: 'Swagger UI' }).click();
+  await expect(frame(page, 'Swagger UI').getByText('Catalog API').first()).toBeAttached();
+  await openList(page);
+  await page.getByRole('dialog').getByRole('link', { name: 'DomainMap' }).click();
+  await expect(frame(page, 'DomainMap').getByText('Order service').first()).toBeAttached();
+  await page.getByRole('link', { name: 'Back to all views' }).click();
+  const backstage = (await state(page)).viewers.find(({ id }) => id === 'backstage');
+  if (backstage?.status === 'ready') {
+    await page.getByRole('link', { name: 'Backstage' }).click();
+    const catalog = frame(page, 'Backstage');
+    await catalog.getByRole('button', { name: 'Enter' }).click();
+    await expect(catalog.getByText('Catalog service').first()).toBeVisible();
+    // The model from before has left the catalog.
+    await expect(catalog.getByText(VIEWERS['backstage']!.from)).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to all views' }).click();
+  }
+
+  await models.selectOption({ label: 'Your model' });
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await settled(page, true);
 });
 
 test('changes the viewer from the list in the header', async ({ page }) => {
