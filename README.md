@@ -72,14 +72,14 @@ at its end which commits run.
 | [AsyncAPI](https://github.com/asyncapi/asyncapi-react)            | Event-driven interfaces                                  | `asyncapi`, `documents`     | the browser              |
 | [GraphQL Voyager](https://github.com/graphql-kit/graphql-voyager) | GraphQL interfaces as a graph of types                   | `graphql`, `documents`      | the browser              |
 | [bpmn.io](https://bpmn.io)                                        | Flows as BPMN diagrams                                   | `bpmn`                      | the browser              |
+| [DBML](https://dbml.dbdiagram.io)                                 | Tables of the databases and the relations between them   | `dbml`                      | the browser              |
 | [Marquez](https://marquezproject.ai)                              | Lineage of data                                          | `openlineage`               | marquez, with a database |
 | [Backstage](https://backstage.io)                                 | A software catalog with owners                           | `backstage`                 | backstage                |
 
 The page "Files" shows, copies and downloads the files of all formats of oecm-tools, also
 those that no viewer here opens:
 
-- **ArchiMate** opens in Archi, which is a desktop program, and **DBML** in dbdiagram.io, which is
-  an online service.
+- **ArchiMate** opens in Archi, which is a desktop program.
 - **SQL, MongoDB, DynamoDB and Elasticsearch** are definitions that need a database to be seen in.
 - **Avro, Protocol Buffers, JSON Schema, CALM, PROV-O and SKOS** have no viewer that runs by itself
   and shows more than the text.
@@ -138,9 +138,9 @@ is found:
 docker compose exec prism node -e "fetch('https://example.com').then(() => console.log('open'), (error) => console.log(error.cause.code))"
 ```
 
-What you do yourself still counts: a link that you follow, or a file from "Files" that you open in an
-online service, such as dbdiagram.io. The policy stops what a viewer does without asking; it is no
-protection against one that was made to attack you and is opened in a tab of its own.
+What you do yourself still counts: a link that you follow, or a file from "Files" that you open in
+an online service. The policy stops what a viewer does without asking; it is no protection against
+one that was made to attack you and is opened in a tab of its own.
 
 ## Settings
 

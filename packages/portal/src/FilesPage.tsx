@@ -19,7 +19,6 @@ const PROGRAMS: Readonly<Record<string, { name: string; url: string; how: string
     url: 'https://calm.finos.org',
     how: 'validate and document it with the calm command',
   },
-  dbml: { name: 'dbdiagram.io', url: 'https://dbdiagram.io', how: 'paste it into the editor' },
   prov: {
     name: 'the PROV tools',
     url: 'https://openprovenance.org',

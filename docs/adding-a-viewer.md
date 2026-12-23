@@ -17,7 +17,8 @@ For a library that shows one file, such as Swagger UI.
    `vite.config.ts`, which copies its license.
 2. Add `packages/portal/viewers/<id>/index.html` and `main.ts`, like those of the other viewers.
    `showFile` gives the page the content of the exported file.
-3. In the entry, `opens` says which files of the formats the viewer can open.
+3. In the entry, `opens` says which files of the formats the viewer can open, and `shows`, when it is
+   there, which of those have anything to show by their content.
 
 The header offers a list when there are several files, and loads the page again when they change.
 

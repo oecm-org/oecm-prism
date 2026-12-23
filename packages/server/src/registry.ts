@@ -27,6 +27,8 @@ export interface FileViewer extends Common {
   kind: 'files';
   /** Whether it opens a file of its formats. */
   opens(path: string): boolean;
+  /** Whether it has anything to show of a file that it opens. Without this, it does of every one. */
+  shows?(content: string): boolean;
 }
 
 /** A server of its own, in another container. */
@@ -124,11 +126,24 @@ export const VIEWERS: readonly Viewer[] = [
     opens: (path) => path.endsWith('.bpmn'),
   },
   {
+    id: 'dbml',
+    kind: 'files',
+    title: 'DBML',
+    summary: 'Tables and relations',
+    area: 'Data',
+    homepage: 'https://dbml.dbdiagram.io',
+    formats: ['dbml'],
+    opens: (path) => path.endsWith('.dbml'),
+    // A store whose tables have no columns gives a file without tables, and one file has the
+    // architecture instead, which other viewers show.
+    shows: (content) => /^Table /m.test(content),
+  },
+  {
     id: 'marquez',
     kind: 'service',
     title: 'Marquez',
     summary: 'Data lineage',
-    area: 'Catalog',
+    area: 'Data',
     homepage: 'https://marquezproject.ai',
     formats: ['openlineage'],
     config: 'marquez',
