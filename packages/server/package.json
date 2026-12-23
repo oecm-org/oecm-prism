@@ -2,7 +2,7 @@
   "name": "@oecm-prism/server",
   "version": "0.1.0",
   "private": true,
-  "description": "Watches an OECM model, exports it for every viewer and serves the menu and the viewers.",
+  "description": "Watches an OECM model, exports it for every viewer and serves the portal and the viewers.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {

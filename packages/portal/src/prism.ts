@@ -1,4 +1,4 @@
-// The state of the server, and how the menu words it.
+// The state of the server, and how the portal words it.
 
 import type { FormatState, PrismState, ViewerEntry, ViewerState } from '@oecm-prism/server/state';
 import { useSyncExternalStore } from 'react';
@@ -67,8 +67,8 @@ export async function exportAgain(): Promise<void> {
 export const STATUS: Readonly<Record<ViewerState['status'], string>> = {
   waiting: 'Preparing',
   ready: 'Ready',
-  updating: 'Updating',
-  empty: 'Nothing to show',
+  updating: 'Exporting',
+  empty: 'Nothing in the model',
   failed: 'Failed',
   offline: 'Not running',
 };
@@ -86,11 +86,6 @@ export function addressOf(viewer: ViewerState, entry: ViewerEntry): string {
     ? `${location.protocol}//${location.hostname}${viewer.address}`
     : viewer.address;
   return `${base}${entry.path}`;
-}
-
-/** The viewers by area, in the order of the server. */
-export function byArea(viewers: ViewerState[]): Array<[string, ViewerState[]]> {
-  return [...Map.groupBy(viewers, (viewer) => viewer.area)];
 }
 
 export function filesOf(viewer: ViewerState, formats: FormatState[]): FormatState[] {

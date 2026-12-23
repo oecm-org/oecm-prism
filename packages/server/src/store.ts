@@ -1,4 +1,4 @@
-// Holds the state that the menu shows, and tells listeners when it changes.
+// Holds the state that the portal shows, and tells listeners when it changes.
 
 import type { PrismState } from './state.ts';
 

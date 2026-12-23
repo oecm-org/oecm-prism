@@ -1,4 +1,4 @@
-// The viewers that the menu offers. Adding one starts here; docs/adding-a-viewer.md has the steps.
+// The viewers that the portal offers. Adding one starts here; docs/adding-a-viewer.md has the steps.
 
 import type { Config } from './config.ts';
 import type { ViewerState } from './state.ts';
@@ -6,7 +6,7 @@ import type { ViewerState } from './state.ts';
 interface Common {
   id: string;
   title: string;
-  /** What it shows, in one sentence. */
+  /** What it shows, in two to four words. */
   summary: string;
   area: string;
   homepage: string;
@@ -55,8 +55,7 @@ export const VIEWERS: readonly Viewer[] = [
     id: 'domain-map',
     kind: 'site',
     title: 'DomainMap',
-    summary:
-      'Explores domains, components, flows, contracts and data structures of the whole model.',
+    summary: 'Domains, flows, contracts, data',
     area: 'Architecture',
     homepage: 'https://github.com/apostx/domain-map',
     formats: ['oecm'],
@@ -65,7 +64,7 @@ export const VIEWERS: readonly Viewer[] = [
     id: 'likec4',
     kind: 'site',
     title: 'LikeC4',
-    summary: 'Zooms through the architecture as C4 diagrams, from the landscape to components.',
+    summary: 'Zoomable C4',
     area: 'Architecture',
     homepage: 'https://likec4.dev',
     formats: ['oecm'],
@@ -74,8 +73,7 @@ export const VIEWERS: readonly Viewer[] = [
     id: 'structurizr',
     kind: 'service',
     title: 'Structurizr',
-    summary:
-      'Draws the C4 views of the model, with the notation and the navigation of Structurizr.',
+    summary: 'Classic C4 views',
     area: 'Architecture',
     homepage: 'https://structurizr.com',
     formats: ['structurizr'],
@@ -89,7 +87,7 @@ export const VIEWERS: readonly Viewer[] = [
     id: 'swagger-ui',
     kind: 'files',
     title: 'Swagger UI',
-    summary: 'Lists the operations and schemas of the HTTP interfaces.',
+    summary: 'HTTP operations',
     area: 'Interfaces',
     homepage: 'https://github.com/swagger-api/swagger-ui',
     formats: ['openapi', 'documents'],
@@ -99,7 +97,7 @@ export const VIEWERS: readonly Viewer[] = [
     id: 'asyncapi',
     kind: 'files',
     title: 'AsyncAPI',
-    summary: 'Documents channels, operations and messages of the event-driven interfaces.',
+    summary: 'Channels and messages',
     area: 'Interfaces',
     homepage: 'https://github.com/asyncapi/asyncapi-react',
     formats: ['asyncapi', 'documents'],
@@ -109,7 +107,7 @@ export const VIEWERS: readonly Viewer[] = [
     id: 'graphql-voyager',
     kind: 'files',
     title: 'GraphQL Voyager',
-    summary: 'Draws the types of the GraphQL interfaces as a graph.',
+    summary: 'Type graph',
     area: 'Interfaces',
     homepage: 'https://github.com/graphql-kit/graphql-voyager',
     formats: ['graphql', 'documents'],
@@ -119,7 +117,7 @@ export const VIEWERS: readonly Viewer[] = [
     id: 'bpmn',
     kind: 'files',
     title: 'bpmn.io',
-    summary: 'Shows the flows as BPMN process diagrams.',
+    summary: 'Process diagrams',
     area: 'Processes',
     homepage: 'https://bpmn.io',
     formats: ['bpmn'],
@@ -129,8 +127,8 @@ export const VIEWERS: readonly Viewer[] = [
     id: 'marquez',
     kind: 'service',
     title: 'Marquez',
-    summary: 'Follows data from dataset to dataset through the jobs that read and write it.',
-    area: 'Catalog and lineage',
+    summary: 'Data lineage',
+    area: 'Catalog',
     homepage: 'https://marquezproject.ai',
     formats: ['openlineage'],
     config: 'marquez',
@@ -143,8 +141,8 @@ export const VIEWERS: readonly Viewer[] = [
     id: 'backstage',
     kind: 'service',
     title: 'Backstage',
-    summary: 'Lists systems, components, interfaces and owners as a software catalog.',
-    area: 'Catalog and lineage',
+    summary: 'Software catalog',
+    area: 'Catalog',
     homepage: 'https://backstage.io',
     formats: ['backstage'],
     config: 'backstage',

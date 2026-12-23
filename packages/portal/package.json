@@ -2,7 +2,7 @@
   "name": "@oecm-prism/portal",
   "version": "0.1.0",
   "private": true,
-  "description": "The menu of OECM Prism and the pages of the viewers that run in the browser.",
+  "description": "The first page and the header of OECM Prism, and the pages of the viewers that run in the browser.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

@@ -48,7 +48,11 @@ async function settled(page: Page, all = false): Promise<void> {
 const frame = (page: Page, title: string): FrameLocator =>
   page.frameLocator(`iframe[title="${title}"]`);
 
-/** Opens a viewer from the menu, and waits until it shows its part of the example. */
+/** Opens the list of the viewers in the header of the page that is shown. */
+const openList = (page: Page): Promise<void> =>
+  page.getByRole('heading', { level: 1 }).getByRole('button').click();
+
+/** Opens a viewer from its tile or from the list, and waits until it shows its part of the example. */
 async function open(page: Page, { id, title }: ViewerState): Promise<void> {
   await page.getByRole('navigation', { name: 'Viewers' }).getByText(title).click();
   await expect(page).toHaveURL(new RegExp(`/view/${id}$`));
@@ -69,13 +73,38 @@ test.beforeEach(async ({ page }) => {
   await settled(page);
 });
 
-test('opens every viewer from the menu', async ({ page }) => {
+test('opens every viewer from its tile', async ({ page }) => {
   await settled(page, true);
   await page.goto('/');
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page.getByLabel('Versions')).toContainText(/domain-map \d+\.\d+/);
-  for (const viewer of (await state(page)).viewers)
-    if (viewer.status !== 'offline') await open(page, viewer);
+  for (const viewer of (await state(page)).viewers) {
+    if (viewer.status === 'offline') continue;
+    await open(page, viewer);
+    await page.getByRole('link', { name: 'Back to all views' }).click();
+  }
+});
+
+test('changes the viewer from the list in the header', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Swagger UI' }).click();
+  await openList(page);
+  const list = page.getByRole('dialog', { name: 'Change the view' });
+  await expect(list.getByRole('link', { name: 'Swagger UI' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+
+  await openList(page);
+  await list.getByRole('link', { name: 'AsyncAPI' }).click();
+  await expect(page).toHaveURL(/\/view\/asyncapi$/);
+  await expect(page.getByRole('heading', { name: 'AsyncAPI', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // The list closes with the page that it belongs to, and does not hold up the one before.
+  await openList(page);
+  await page.goBack();
+  await page.getByRole('link', { name: 'Back to all views' }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 });
 
 test('shows a change of the model in every open viewer by itself', async ({ page }) => {
@@ -83,7 +112,10 @@ test('shows a change of the model in every open viewer by itself', async ({ page
   await page.goto('/');
   // The viewers stay loaded behind the one that is shown.
   const viewers = (await state(page)).viewers.filter(({ status }) => status !== 'offline');
-  for (const viewer of viewers) await open(page, viewer);
+  for (const [index, viewer] of viewers.entries()) {
+    if (index > 0) await openList(page);
+    await open(page, viewer);
+  }
   for (const { file, from, to } of Object.values(CHANGES)) {
     const before = await readFile(join(MODEL, file), 'utf8');
     expect(before).toContain(from);
@@ -97,6 +129,7 @@ test('shows a change of the model in every open viewer by itself', async ({ page
       ),
   );
   for (const { id, title } of viewers.filter(({ follows }) => follows === 'notice')) {
+    await openList(page);
     await page.getByRole('navigation', { name: 'Viewers' }).getByText(title).click();
     await page.getByRole('button', { name: 'Load again' }).click();
     await expect(frame(page, title).getByText(VIEWERS[id]!.to).first(), id).toBeAttached();
@@ -111,20 +144,21 @@ test('lists the errors of a model, and keeps the viewers', async ({ page }) => {
   const path = join(MODEL, 'oecm.yaml');
   const before = await readFile(path, 'utf8');
   await writeFile(path, before.replace('domain: commerce', 'domain: trade'));
-  await expect(page.getByText('Shows the last valid model')).toBeVisible();
   await expect(content.getByText('Orders HTTP API').first()).toBeVisible();
 
-  await page.getByRole('link', { name: 'Overview', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'The model has errors' })).toBeVisible();
+  await page.getByRole('link', { name: 'Last valid model' }).click();
+  await expect(page.getByText(/^\d+ errors?, showing the last valid model$/)).toBeVisible();
   await expect(page.getByText(/^oecm\.yaml:\d+:\d+$/).first()).toBeVisible();
 
   await writeFile(path, before);
-  await expect(page.getByRole('heading', { name: 'The model has errors' })).toHaveCount(0);
+  await expect(page.getByText('Up to date')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Problems of the model' })).toHaveCount(0);
 });
 
 test('shows and downloads the exported files', async ({ page }) => {
   await page.goto('/files/avro/orders/Order.avsc');
   await expect(page.getByText('"doc": "An order of a customer."')).toBeVisible();
+  await page.getByRole('link', { name: 'All formats' }).click();
   await page.getByRole('link', { name: 'DBML' }).click();
   await expect(page.getByRole('link', { name: 'dbdiagram.io' })).toBeVisible();
   const download = page.waitForEvent('download');

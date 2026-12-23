@@ -2,8 +2,11 @@
 
 One model goes in, and every way to look at it comes out. OECM Prism runs the viewers for a model in
 the [Open Enterprise Context Model](https://github.com/apostx/open-enterprise-context-model) (OECM)
-behind one menu, in Docker. It watches the directory of the model, and when a file changes, it
-exports the model again for each viewer and the open pages follow.
+in one place, in Docker. It watches the directory of the model, and when a file changes, it exports
+the model again for each viewer and the open pages follow.
+
+The first page has a tile for each viewer. An open viewer has the whole window, under a thin header
+that leads back, or to another viewer by the list behind its name.
 
 ## Start
 
@@ -34,7 +37,7 @@ about ten.
 
 All images together take about 5 GB of disk, most of it for Marquez and Backstage. To leave out the
 viewers that need a server of their own, name what to start: `docker compose up prism`, or
-`docker compose up prism structurizr`. The menu shows the others as not running.
+`docker compose up prism structurizr`. The tiles of the others say that they are not running.
 
 ## Versions
 
@@ -50,8 +53,8 @@ DomainMap changes often, so Prism does not fix its version. You choose when it c
   DOMAIN_MAP_VERSION=main
   ```
 
-`OECM_TOOLS_VERSION` and `OECM_PRISM_VERSION` do the same for the other two. The overview shows at its
-end which commits run.
+`OECM_TOOLS_VERSION` and `OECM_PRISM_VERSION` do the same for the other two. The first page shows
+at its end which commits run.
 
 ## Viewers
 
@@ -67,7 +70,7 @@ end which commits run.
 | [Marquez](https://marquezproject.ai)                              | Lineage of data                                          | `openlineage`               | marquez, with a database |
 | [Backstage](https://backstage.io)                                 | A software catalog with owners                           | `backstage`                 | backstage                |
 
-The page "Exported files" shows, copies and downloads the files of all formats of oecm-tools, also
+The page "Files" shows, copies and downloads the files of all formats of oecm-tools, also
 those that no viewer here opens:
 
 - **ArchiMate** opens in Archi, which is a desktop program, and **DBML** in dbdiagram.io, which is
@@ -92,8 +95,8 @@ model directory ──► prism ──► /exports/<format>/ ──► viewers i
 - **The exports** run in a process of their own with the libraries of oecm-tools, once for all
   formats. Each format has its own directory in the volume `exports`, and only files whose content
   changed are written, so a viewer notices only what concerns it.
-- **A model with errors** changes nothing: the viewers keep the last valid one, and the overview
-  lists the errors with their file and line.
+- **A model with errors** changes nothing: the viewers keep the last valid one, and the first
+  page lists the errors with their file and line.
 - **A viewer that fails** does not hold up the others. When DomainMap, for example,
   cannot read a model, it and LikeC4 say why and the other viewers work.
 - **OECM 1.1** is read by every viewer. DomainMap and LikeC4 show such a model as they show one of
@@ -101,7 +104,7 @@ model directory ──► prism ──► /exports/<format>/ ──► viewers i
 - **What Structurizr writes** next to its export is kept in the volume `structurizr`, such as the
   layout that you give a view for which the model turns off the automatic one.
 - **Backstage** asks you to enter as a guest once. It reads a new export within a few seconds; since
-  loading its page again would lose your place, the menu then offers to do so.
+  loading its page again would lose your place, its header then offers to do so.
 
 `docker compose down` keeps the volumes; `docker compose down --volumes` also removes them. All they
 hold can be exported again, except a layout that you made in Structurizr.
@@ -111,10 +114,10 @@ hold can be exported again, except a layout that you made in Structurizr.
 [.env.example](.env.example) lists all of them with their defaults.
 
 By default only this computer can open the pages. Nothing here asks for a password: whoever can open
-the menu can read the whole model. To open it to a trusted network, set
+Prism can read the whole model. To open it to a trusted network, set
 
 - `PRISM_BIND=0.0.0.0`, to listen on all interfaces;
-- `PRISM_HOSTS` to the names under which the menu is opened, such as `prism.example.com`. Requests
+- `PRISM_HOSTS` to the names under which Prism is opened, such as `prism.example.com`. Requests
   for other names are refused, so that a website cannot read the model through your browser;
 - `PRISM_ADDRESS` and `BACKSTAGE_ADDRESS` to the full addresses of the two, since Backstage works
   only under the one that it knows.
@@ -125,14 +128,14 @@ take a full address as well.
 ## Development
 
 The code is TypeScript that Node.js 22.18 or newer runs as it is. `packages/server` watches, exports
-and serves; it has no dependencies. `packages/portal` is the menu in React and the pages of the
+and serves; it has no dependencies. `packages/portal` is the first page and the header in React, and the pages of the
 viewers that run in the browser.
 
 ```sh
 npm ci --ignore-scripts
-npm run build           # the menu
+npm run build           # the portal
 npm start               # http://localhost:8080, with the model in ./model or OECM_MODEL_DIR
-npm run dev:portal      # the menu with hot reload, next to a running server
+npm run dev:portal      # the portal with hot reload, next to a running server
 npm run typecheck
 npm test                # unit tests
 npm run test:e2e        # browser journeys on the example model; needs Chromium for Playwright

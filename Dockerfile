@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# The menu, the exporters of oecm-tools and the viewers that need no server of their own. The
+# The portal, the exporters of oecm-tools and the viewers that need no server of their own. The
 # sources of oecm-tools and domain-map come in as the build contexts "oecm-tools" and "domain-map",
 # which compose.yaml sets.
 

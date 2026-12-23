@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { CopyIcon, DownloadIcon } from './icons.tsx';
-import { count, size, type FormatState } from './prism.ts';
+import { Bar } from './Bar.tsx';
+import { BackIcon, CopyIcon, DownloadIcon } from './icons.tsx';
+import { count, size, type FormatState, type PrismState } from './prism.ts';
 import { filesAddress, Link } from './router.tsx';
 
 /** Longer files are cut in the page, which would become slow; the download has all of it. */
 const MAX_SHOWN = 400_000;
 
-/** Programs that open the formats that no viewer of the menu shows. */
+/** Programs that open the formats that no viewer here shows. */
 const PROGRAMS: Readonly<Record<string, { name: string; url: string; how: string }>> = {
   archimate: {
     name: 'Archi',
@@ -32,59 +33,74 @@ const PROGRAMS: Readonly<Record<string, { name: string; url: string; how: string
 };
 
 interface Props {
-  formats: FormatState[];
+  state: PrismState;
   format: string | undefined;
   path: string | undefined;
 }
 
-export function FilesPage({ formats, format: id, path }: Props) {
-  const filled = formats.filter(({ files }) => files.length > 0);
-  const empty = formats.filter(({ files }) => files.length === 0);
-  const format = formats.find((candidate) => candidate.id === id) ?? filled[0];
-  const file = format?.files.find((candidate) => candidate.path === path) ?? format?.files[0];
+export function FilesPage({ state: { formats, viewers }, format: id, path }: Props) {
+  const format = formats.find((candidate) => candidate.id === id);
   return (
-    <div className="files">
-      <nav aria-label="Exported files">
-        <h1>Exported files</h1>
-        {formats.length === 0 && <p className="quiet">Nothing was exported yet.</p>}
-        <ul>
-          {filled.map((item) => (
-            <li key={item.id}>
-              <Link
-                href={filesAddress(item.id)}
-                className="format"
-                aria-current={item === format ? 'true' : undefined}
-              >
-                <span>{item.name}</span>
-                <span className="quiet">{item.files.length}</span>
-              </Link>
-              {item === format && item.files.length > 1 && (
-                <ul>
-                  {item.files.map((candidate) => (
-                    <li key={candidate.path}>
-                      <Link
-                        href={filesAddress(item.id, candidate.path)}
-                        aria-current={candidate === file ? 'page' : undefined}
-                        title={candidate.path}
-                      >
-                        {candidate.path}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
-        {empty.length > 0 && (
-          <p className="quiet">
-            Nothing in the model for {empty.map(({ name }) => name).join(', ')}.
-          </p>
-        )}
-      </nav>
-      {format !== undefined && (
-        <FileView key={`${format.id}/${file?.path}`} format={format} path={file?.path} />
+    <section className="screen" aria-label="Files">
+      <Bar title="Files" viewers={viewers} />
+      {format === undefined ? (
+        <Formats formats={formats} />
+      ) : (
+        <FormatFiles format={format} path={path} />
       )}
+    </section>
+  );
+}
+
+/** All formats, those with files first. */
+function Formats({ formats }: { formats: FormatState[] }) {
+  const { filled = [], empty = [] } = Object.groupBy(formats, ({ files }) =>
+    files.length > 0 ? 'filled' : 'empty',
+  );
+  if (formats.length === 0)
+    return (
+      <div className="placeholder">
+        <h2>Nothing exported yet</h2>
+      </div>
+    );
+  return (
+    <nav className="formats" aria-label="Formats">
+      {[...filled, ...empty].map(({ id, name, files }) => (
+        <Link
+          key={id}
+          href={filesAddress(id)}
+          className={files.length > 0 ? 'format' : 'format quiet'}
+        >
+          {name} <span className="quiet">{files.length > 0 ? files.length : 'empty'}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function FormatFiles({ format, path }: { format: FormatState; path: string | undefined }) {
+  const { id, name, files } = format;
+  const file = files.find((candidate) => candidate.path === path) ?? files[0];
+  return (
+    <div className={files.length > 1 ? 'format-page format-page-list' : 'format-page'}>
+      <Link href={filesAddress()} className="up">
+        <BackIcon /> All formats
+      </Link>
+      {files.length > 1 && (
+        <nav aria-label={`Files of ${name}`}>
+          {files.map((candidate) => (
+            <Link
+              key={candidate.path}
+              href={filesAddress(id, candidate.path)}
+              aria-current={candidate === file ? 'page' : undefined}
+              title={candidate.path}
+            >
+              {candidate.path}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <FileView key={`${id}/${file?.path}`} format={format} path={file?.path} />
     </div>
   );
 }
@@ -132,7 +148,7 @@ function FileView({ format, path }: { format: FormatState; path: string | undefi
           )}
         </div>
         {url !== undefined && (
-          <div className="page-actions">
+          <div className="file-actions">
             {/* Browsers offer the clipboard only over HTTPS and on the machine itself. */}
             {window.isSecureContext && (
               <button type="button" className="button" onClick={() => void copy()}>
@@ -147,9 +163,7 @@ function FileView({ format, path }: { format: FormatState; path: string | undefi
       </div>
       {format.problems.length > 0 && (
         <details className="file-problems">
-          <summary>
-            {count(format.problems.length, 'note')} about what this format leaves out
-          </summary>
+          <summary>{count(format.problems.length, 'note')} on what this format leaves out</summary>
           <ul>
             {format.problems.map((problem, index) => (
               <li key={index}>
@@ -161,7 +175,7 @@ function FileView({ format, path }: { format: FormatState; path: string | undefi
         </details>
       )}
       {path === undefined ? (
-        <p>The model has nothing to export to {format.name}.</p>
+        <p>Nothing in the model for {format.name}.</p>
       ) : (
         <pre tabIndex={0}>{text?.slice(0, MAX_SHOWN)}</pre>
       )}

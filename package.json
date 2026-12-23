@@ -2,7 +2,7 @@
   "name": "oecm-prism",
   "version": "0.1.0",
   "private": true,
-  "description": "Every viewer of an OECM model behind one menu, in Docker, exported again whenever the model changes.",
+  "description": "Every viewer of an OECM model in one place, in Docker, exported again whenever the model changes.",
   "license": "Apache-2.0",
   "type": "module",
   "workspaces": [

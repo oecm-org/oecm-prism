@@ -1,4 +1,4 @@
-# Every viewer of an OECM model behind one menu: http://localhost:8080
+# Every viewer of an OECM model in one place: http://localhost:8080
 #
 # "docker compose up" starts all of them. To leave out the ones that need a server of their own,
 # name what to start: "docker compose up prism", or "docker compose up prism structurizr".
@@ -9,7 +9,7 @@
 name: oecm-prism
 
 services:
-  # The menu, the exports and the viewers that run in the browser.
+  # The portal, the exports and the viewers that run in the browser.
   prism:
     image: oecm-prism
     build:
@@ -163,7 +163,7 @@ configs:
         cors:
           origin: $${BACKSTAGE_BASE_URL}
         csp:
-          # The menu shows Backstage in a frame.
+          # The portal shows Backstage in a frame.
           frame-ancestors: ["'self'", 'http://localhost:*', 'http://127.0.0.1:*', '$${PRISM_BASE_URL}']
           # Without a proxy in front, there is no HTTPS that the browser could upgrade to.
           upgrade-insecure-requests: false

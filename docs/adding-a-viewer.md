@@ -4,9 +4,10 @@ A viewer reads one or more export formats of
 [oecm-tools](https://github.com/apostx/oecm-tools). If the format does not exist yet, it is added
 there first; Prism picks up new formats by itself.
 
-Every viewer has an entry in [registry.ts](../packages/server/src/registry.ts) with its title, the
-area of the menu and the formats that it reads. The `kind` says how it runs. Choose the first that
-fits:
+Every viewer has an entry in [registry.ts](../packages/server/src/registry.ts) with its title, a
+summary of two to four words, its area and the formats that it reads. Its tile shows the drawing
+`packages/portal/src/drawings/<id>.svg`, of 320 by 150, in the color of the area and with opacities
+that suit a light and a dark background. The `kind` says how it runs. Choose the first that fits:
 
 ## `files`: a page in the browser
 
@@ -18,7 +19,7 @@ For a library that shows one file, such as Swagger UI.
    `showFile` gives the page the content of the exported file.
 3. In the entry, `opens` says which files of the formats the viewer can open.
 
-The menu offers a list when there are several files, and loads the page again when they change.
+The header offers a list when there are several files, and loads the page again when they change.
 
 ## `site`: a static site that is built
 
@@ -52,5 +53,5 @@ The page is shown in a frame. A service that forbids that with `X-Frame-Options`
 ## Checks
 
 Add what the viewer shows of the example model to `VIEWERS` in
-[prism.spec.ts](../e2e/prism.spec.ts). The journeys then open it from the menu, and check that it
-shows a change of the model by itself.
+[prism.spec.ts](../e2e/prism.spec.ts). The journeys then open it from its tile, and check that
+it shows a change of the model by itself.

@@ -1,4 +1,4 @@
-// What the server tells the menu: the model, its exports and the viewers. The portal imports only
+// What the server tells the portal: the model, its exports and the viewers. The portal imports only
 // the types of this file.
 
 export type Severity = 'error' | 'warning';
@@ -80,15 +80,15 @@ export interface ViewerState {
   message?: string;
   /**
    * Where the browser opens it: a path of this server, or for a service its URL or only a port of
-   * the host that the menu was opened on, such as ":8081".
+   * the host that the portal was opened on, such as ":8081".
    */
   address: string;
   entries: ViewerEntry[];
   /**
    * How an open page of it gets to show a new export:
    * - `itself`: it notices by itself;
-   * - `reload`: the menu loads it again;
-   * - `notice`: the menu offers to load it again, which would lose the place where the reader is.
+   * - `reload`: the portal loads it again;
+   * - `notice`: the portal offers to load it again, which would lose the place where the reader is.
    */
   follows: 'itself' | 'reload' | 'notice';
   /** Changes whenever what the viewer shows does. */

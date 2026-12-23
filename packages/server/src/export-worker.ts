@@ -31,7 +31,7 @@ export interface WorkerReport {
   formats?: FormatReport[];
 }
 
-/** The most problems that are sent to the menu. */
+/** The most problems that are sent to the portal. */
 const MAX_PROBLEMS = 200;
 const ROOT_NAMES = ['oecm.yaml', 'oecm.yml', 'oecm.json'];
 

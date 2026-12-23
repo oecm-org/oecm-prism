@@ -1,9 +1,9 @@
-// The pages of the menu, each with an address of its own so that it can be kept and shared.
+// The pages of the portal, each with an address of its own so that it can be kept and shared.
 
 import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
 
 export type Page =
-  | { name: 'overview' }
+  | { name: 'home' }
   | { name: 'viewer'; id: string; entry: string | undefined }
   | { name: 'files'; format: string | undefined; path: string | undefined };
 
@@ -19,15 +19,18 @@ export function go(address: string, replace = false): void {
   tell();
 }
 
-export function usePage(): Page {
-  const address = useSyncExternalStore(
+export function useAddress(): string {
+  return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     () => location.pathname + location.search,
   );
-  return parsePage(address);
+}
+
+export function usePage(): Page {
+  return parsePage(useAddress());
 }
 
 export function parsePage(address: string): Page {
@@ -37,7 +40,7 @@ export function parsePage(address: string): Page {
     return { name: 'viewer', id, entry: url.searchParams.get('entry') ?? undefined };
   if (area === 'files')
     return { name: 'files', format: id || undefined, path: rest.join('/') || undefined };
-  return { name: 'overview' };
+  return { name: 'home' };
 }
 
 export function viewerAddress(id: string, entry?: string): string {
@@ -52,7 +55,7 @@ export function filesAddress(format?: string, path?: string): string {
     .join('/');
 }
 
-/** A link inside the menu. */
+/** A link inside the portal. */
 export function Link({
   href,
   ...rest

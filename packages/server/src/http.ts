@@ -1,4 +1,4 @@
-// Serves the menu, its state, the exported files, the sites and the pages of the viewers.
+// Serves the portal, its state, the exported files, the sites and the pages of the viewers.
 
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -60,7 +60,7 @@ async function handle(
 
   if (path === '/api/export') {
     if (request.method !== 'POST') return notAllowed(response, 'POST');
-    if (!sameOrigin(request, host)) return fail(response, 403, 'Only the menu may ask for this');
+    if (!sameOrigin(request, host)) return fail(response, 403, 'Only the portal may ask for this');
     prism.export();
     response.writeHead(202).end();
     return;
@@ -109,7 +109,7 @@ async function handle(
     }
     return sendFile(request, response, join(config.portal, 'viewers', id), name);
   }
-  // The menu has pages of its own, such as /view/likec4, which are all in one document.
+  // The portal has pages of its own, such as /view/likec4, which are all in one document.
   const isPage = extname(path) === '' || area === 'view' || area === 'files';
   if (path.startsWith('/assets/'))
     response.setHeader('cache-control', 'public, max-age=31536000, immutable');

@@ -8,7 +8,7 @@ const REPOSITORY = resolve(import.meta.dirname, '../../..');
 export interface ServiceConfig {
   /** Where this server reaches the service, such as "http://structurizr:8080". */
   url: string;
-  /** Where the browser reaches it: a URL, or ":" and a port of the host the menu is opened on. */
+  /** Where the browser reaches it: a URL, or ":" and a port of the host the portal is opened on. */
   address: string;
 }
 

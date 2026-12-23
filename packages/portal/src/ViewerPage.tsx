@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { OpenIcon, ReloadIcon } from './icons.tsx';
+import { Bar } from './Bar.tsx';
+import { DownIcon, FilesIcon, OpenIcon, ReloadIcon } from './icons.tsx';
 import {
   addressOf,
   canOpen,
   filesOf,
   STATUS,
-  type FormatState,
   type ModelState,
   type PrismState,
   type ViewerEntry,
@@ -26,50 +26,53 @@ export function ViewerPages({ state, page }: { state: PrismState; page: Page }) 
 
   if (id !== undefined && !state.viewers.some((viewer) => viewer.id === id))
     return (
-      <div className="page">
-        <h1>There is no viewer “{id}”</h1>
-        <p>
-          The <Link href="/">overview</Link> lists those that run here.
-        </p>
-      </div>
+      <section className="screen" aria-label={id}>
+        <Bar title={id} viewers={state.viewers} />
+        <div className="placeholder">
+          <h2>There is no viewer “{id}”</h2>
+        </div>
+      </section>
     );
   return state.viewers
     .filter((viewer) => viewer.id in visited)
     .map((viewer) => (
       <ViewerPage
         key={viewer.id}
+        state={state}
         viewer={viewer}
         entry={viewer.entries.find(({ path }) => path === visited[viewer.id]) ?? viewer.entries[0]}
-        formats={filesOf(viewer, state.formats)}
-        model={state.model}
         active={viewer.id === id}
       />
     ));
 }
 
 interface Props {
+  state: PrismState;
   viewer: ViewerState;
   entry: ViewerEntry | undefined;
-  formats: FormatState[];
-  model: ModelState;
   active: boolean;
 }
 
-function ViewerPage({ viewer, entry, formats, model, active }: Props) {
+function ViewerPage({ state, viewer, entry, active }: Props) {
+  const { model, viewers, formats } = state;
   const [loads, setLoads] = useState(0);
+  const [stale, setStale] = useState(false);
   const address = entry === undefined ? undefined : addressOf(viewer, entry);
   const opens = canOpen(viewer) && address !== undefined;
+  const load = (): void => setLoads(loads + 1);
+  const failure = opens && viewer.status === 'failed' ? (viewer.message ?? '') : undefined;
+  const [reads, setReads] = useState(false);
+  const files = filesOf(viewer, formats)[0];
   return (
     <section
-      className={active ? 'viewer' : 'viewer viewer-behind'}
-      data-area={viewer.area}
+      className={active ? 'screen' : 'screen behind'}
       aria-label={viewer.title}
       inert={!active}
     >
-      <div className="viewer-bar">
-        <h1>{viewer.title}</h1>
-        {viewer.entries.length > 1 && (
+      <Bar title={viewer.title} viewers={viewers} current={viewer}>
+        {viewer.entries.length > 1 ? (
           <select
+            className="bar-source"
             aria-label="What to show"
             value={entry?.path}
             onChange={(event) => go(viewerAddress(viewer.id, event.target.value))}
@@ -80,71 +83,98 @@ function ViewerPage({ viewer, entry, formats, model, active }: Props) {
               </option>
             ))}
           </select>
+        ) : (
+          viewer.kind === 'files' && <span className="bar-source quiet">{entry?.label}</span>
         )}
-        {viewer.entries.length === 1 && viewer.kind === 'files' && (
-          <span className="quiet">{viewer.entries[0]!.label}</span>
-        )}
-        <span className="viewer-status" role="status">
-          {viewer.status !== 'ready' && STATUS[viewer.status]}
-          {viewer.status === 'ready' && model.status !== 'valid' && 'Shows the last valid model'}
-        </span>
-        {formats.length > 0 && (
-          <Link href={filesAddress(formats[0]!.id)} className="viewer-link">
-            Files
-          </Link>
-        )}
-        {opens && (
-          <>
+        <div className="bar-status" role="status">
+          {failure !== undefined ? (
             <button
               type="button"
-              className="button-icon"
-              title="Reload"
-              onClick={() => setLoads(loads + 1)}
+              className="bar-button bad"
+              aria-expanded={reads}
+              onClick={() => setReads(!reads)}
             >
-              <ReloadIcon />
-              <span className="hidden">Reload</span>
+              Failed, shows the model before it
+              <DownIcon />
             </button>
-            <a
-              className="button-icon"
-              href={address}
-              target="_blank"
-              rel="noreferrer"
-              title="Open in a tab of its own"
-            >
-              <OpenIcon />
-              <span className="hidden">Open in a tab of its own</span>
-            </a>
-          </>
-        )}
-      </div>
-      {viewer.status === 'failed' && viewer.message !== undefined && (
-        <div className="notice notice-error" role="alert">
-          <strong>
-            {opens
-              ? `${viewer.title} could not follow the last change, and shows the model before it.`
-              : `${viewer.title} could not open the model.`}
-          </strong>
-          <pre>{viewer.message}</pre>
+          ) : stale ? (
+            <>
+              Model changed
+              <button type="button" className="bar-load" onClick={load}>
+                Load again
+              </button>
+            </>
+          ) : opens && viewer.status !== 'ready' ? (
+            STATUS[viewer.status]
+          ) : opens && ['invalid', 'missing'].includes(model.status) ? (
+            <Link href="/" className="bar-button bad">
+              Last valid model
+            </Link>
+          ) : null}
         </div>
-      )}
+        <div className="bar-actions">
+          {files !== undefined && (
+            <Link
+              href={filesAddress(files.id)}
+              className="bar-button bar-icon"
+              aria-label="Files"
+              title="Files"
+            >
+              <FilesIcon />
+            </Link>
+          )}
+          {opens && (
+            <>
+              <button
+                type="button"
+                className="bar-button bar-icon"
+                aria-label="Reload"
+                title="Reload"
+                onClick={load}
+              >
+                <ReloadIcon />
+              </button>
+              <a
+                className="bar-button bar-icon"
+                href={address}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Open in a new tab"
+                title="Open in a new tab"
+              >
+                <OpenIcon />
+              </a>
+            </>
+          )}
+        </div>
+      </Bar>
+      {failure !== undefined && reads && <pre className="notice">{failure}</pre>}
       {opens ? (
-        <Frame key={`${address} ${loads}`} viewer={viewer} address={address} />
+        <Frame key={`${address} ${loads}`} viewer={viewer} address={address} onStale={setStale} />
       ) : (
-        viewer.status !== 'failed' && <Placeholder viewer={viewer} model={model} />
+        <Placeholder viewer={viewer} model={model} />
       )}
     </section>
   );
 }
 
-function Frame({ viewer, address }: { viewer: ViewerState; address: string }) {
+interface FrameProps {
+  viewer: ViewerState;
+  address: string;
+  /** Tells whether the page shows an older model until it is loaded again. */
+  onStale(stale: boolean): void;
+}
+
+function Frame({ viewer, address, onStale }: FrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(viewer.revision);
   const [loads, setLoads] = useState(0);
   const { revision, follows, kind } = viewer;
-  const loadAgain = (): void => {
-    setShown(revision);
-    setLoads((count) => count + 1);
-  };
+  const stale = follows === 'notice' && revision !== shown;
+  useEffect(() => {
+    onStale(stale);
+    return () => onStale(false);
+  }, [stale, onStale]);
   useEffect(() => {
     if (revision === shown || follows === 'notice') return;
     setShown(revision);
@@ -155,56 +185,44 @@ function Frame({ viewer, address }: { viewer: ViewerState; address: string }) {
     else frame.current?.contentWindow?.location.reload();
   }, [revision, shown, follows, kind]);
   return (
-    <>
-      {follows === 'notice' && revision !== shown && (
-        <div className="notice notice-action" role="status">
-          <span>The model changed. {viewer.title} shows the change on the next page you open.</span>
-          <button type="button" className="button" onClick={loadAgain}>
-            Load again
-          </button>
-        </div>
-      )}
-      <iframe
-        key={loads}
-        ref={frame}
-        src={address}
-        title={viewer.title}
-        allow="fullscreen; clipboard-write"
-      />
-    </>
+    <iframe
+      key={loads}
+      ref={frame}
+      src={address}
+      title={viewer.title}
+      allow="fullscreen; clipboard-write"
+    />
   );
 }
 
+/** What stands in the place of a viewer that has nothing to open. */
 function Placeholder({ viewer, model }: { viewer: ViewerState; model: ModelState }) {
-  const waitsForModel =
-    viewer.status === 'waiting' && ['missing', 'invalid'].includes(model.status);
+  const { title, status, message } = viewer;
+  if (status === 'waiting' && ['missing', 'invalid'].includes(model.status))
+    return (
+      <div className="placeholder">
+        <h2>Waiting for a valid model</h2>
+        <p>
+          <Link href="/">See what is wrong</Link>
+        </p>
+      </div>
+    );
   return (
     <div className="placeholder">
       <h2>
-        {waitsForModel
-          ? 'Waiting for a valid model'
-          : {
-              waiting: `Preparing ${viewer.title}`,
-              ready: 'Nothing to show',
-              updating: `Preparing ${viewer.title}`,
-              empty: 'Nothing to show',
-              failed: 'Failed',
-              offline: `${viewer.title} is not running`,
-            }[viewer.status]}
+        {
+          {
+            waiting: `Preparing ${title}`,
+            updating: `Preparing ${title}`,
+            ready: `Nothing for ${title} in the model`,
+            empty: `Nothing for ${title} in the model`,
+            failed: `${title} could not open the model`,
+            offline: `${title} is not running`,
+          }[status]
+        }
       </h2>
-      <p>
-        {waitsForModel ? (
-          <>
-            The <Link href="/">overview</Link> lists what is wrong with it.
-          </>
-        ) : viewer.status === 'waiting' ? (
-          'It opens here by itself when the export is done.'
-        ) : viewer.status === 'offline' ? (
-          viewer.message
-        ) : (
-          `The model has nothing that ${viewer.title} shows. ${viewer.summary}`
-        )}
-      </p>
+      {status === 'offline' && <p>{message}</p>}
+      {status === 'failed' && <pre>{message}</pre>}
     </div>
   );
 }

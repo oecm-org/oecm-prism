@@ -21,20 +21,19 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
-export const OverviewIcon = () => (
+export const BackIcon = () => (
   <Icon>
-    <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
+    <path d="M9.5 3.5 5 8l4.5 4.5M5.5 8H14" />
+  </Icon>
+);
+export const DownIcon = () => (
+  <Icon>
+    <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
   </Icon>
 );
 export const FilesIcon = () => (
   <Icon>
     <path d="M9 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V6zM9 2v4h4" />
-  </Icon>
-);
-export const MenuIcon = () => (
-  <Icon>
-    <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
-    <path d="M6 2.5v11" />
   </Icon>
 );
 export const ReloadIcon = () => (
@@ -66,9 +65,9 @@ export const ThemeIcon = () => (
 );
 
 /** The mark of the project: one line goes in, a spectrum comes out. */
-export function Mark() {
+export function Mark({ size }: { size: number }) {
   return (
-    <svg className="mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+    <svg className="icon" viewBox="0 0 32 32" width={size} height={size} aria-hidden="true">
       <g fill="none" strokeLinecap="round" strokeWidth="2.4">
         <path d="M1 19.5 11 16" stroke="currentColor" strokeWidth="2" />
         <path d="M20.5 14.5 31 11.5" stroke="var(--hue-architecture)" />
@@ -77,7 +76,7 @@ export function Mark() {
         <path d="M23.5 22 30.5 27.5" stroke="var(--hue-catalog)" />
         <path
           d="M16 5 26.5 25H5.5Z"
-          fill="var(--surface)"
+          fill="var(--card)"
           stroke="currentColor"
           strokeWidth="2"
           strokeLinejoin="round"
