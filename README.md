@@ -128,8 +128,7 @@ your browser ──► gateway ──► prism, structurizr, archipulse, marquez
 - **ArchiPulse** is built here from the sources of its release with
   [a few changes](packages/archipulse/technology.patch): its technology pages show languages, products
   and servers, and not the hundreds of deployments and contracts between them.
-- **Marquez** lists one namespace at a time, so Prism puts the lineage of a model into one,
-  `oecm-prism`.
+- **Marquez** lists one namespace at a time, so Prism puts the whole lineage of a model into one.
 - **Backstage** asks you to enter as a guest once. It reads a new export within a few seconds; since
   loading its page again would lose your place, its header then offers to do so.
 
