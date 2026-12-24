@@ -17,9 +17,7 @@ const servers = routes.map((route) => {
     console.error(error.message);
     process.exit(1);
   });
-  return server.listen(route.port, process.env['PRISM_LISTEN'] ?? '127.0.0.1', () =>
-    console.log(`Port ${route.port} leads to ${route.target.origin}`),
-  );
+  return server.listen(route.port, process.env['PRISM_LISTEN'] ?? '127.0.0.1');
 });
 
 const stop = (): void => {

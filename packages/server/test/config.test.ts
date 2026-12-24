@@ -19,6 +19,12 @@ describe('readConfig', () => {
     expect(at('https://c4.example.com/')?.address).toBe('https://c4.example.com');
   });
 
+  it('knows where the browser opens it only when that is said', () => {
+    expect(readConfig({}).address).toBeUndefined();
+    const config = readConfig({ PRISM_ADDRESS: 'http://prism.example.com:8080/' });
+    expect(config.address).toBe('http://prism.example.com:8080');
+  });
+
   it('takes the accounts of ArchiPulse', () => {
     const { archipulse } = readConfig({
       ARCHIPULSE_URL: 'http://archipulse:8080',
