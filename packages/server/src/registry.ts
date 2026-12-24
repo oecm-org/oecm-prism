@@ -81,7 +81,7 @@ export const VIEWERS: readonly Viewer[] = [
     title: 'DomainMap',
     summary: 'Domains, flows, contracts, data',
     area: 'Architecture',
-    homepage: 'https://github.com/apostx/domain-map',
+    homepage: 'https://github.com/oecm-org/domain-map',
     formats: ['oecm'],
   },
   {

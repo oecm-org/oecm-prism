@@ -70,7 +70,7 @@ describe('Prism', () => {
     expect(prism).toMatchObject({ name: 'oecm-prism', version: expect.stringMatching(/^\d/) });
     expect(tools).toEqual({
       name: 'oecm-tools',
-      homepage: 'https://github.com/apostx/oecm-tools',
+      homepage: 'https://github.com/oecm-org/oecm-tools',
       version: '1.2.3',
       revision: '0123abcd'.repeat(5),
     });

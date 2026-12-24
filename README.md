@@ -1,7 +1,7 @@
 # OECM Prism
 
 One model goes in, and every way to look at it comes out. OECM Prism runs the viewers for a model in
-the [Open Enterprise Context Model](https://github.com/apostx/open-enterprise-context-model) (OECM)
+the [Open Enterprise Context Model](https://github.com/oecm-org/open-enterprise-context-model) (OECM)
 in one place, in Docker. It watches the directory of the model, and when a file changes, it exports
 the model again for each viewer and the open pages follow.
 
@@ -34,7 +34,7 @@ Docker takes everything else from GitHub and builds it.
    ```
 
 The first page can also show the models of
-[oecm-examples](https://github.com/apostx/oecm-examples) instead of yours, to see what each viewer
+[oecm-examples](https://github.com/oecm-org/oecm-examples) instead of yours, to see what each viewer
 makes of the same system. After a restart it shows yours again. Without `OECM_MODEL_DIR` there are
 only the examples.
 
@@ -68,7 +68,7 @@ first page shows at its end which commits run.
 
 | Viewer                                                            | Shows                                                    | Reads the export            | Runs in                     |
 | ----------------------------------------------------------------- | -------------------------------------------------------- | --------------------------- | --------------------------- |
-| [DomainMap](https://github.com/apostx/domain-map)                 | Domains, components, flows, contracts, data, deployments | `oecm`                      | prism                       |
+| [DomainMap](https://github.com/oecm-org/domain-map)               | Domains, components, flows, contracts, data, deployments | `oecm`                      | prism                       |
 | [LikeC4](https://likec4.dev)                                      | C4 diagrams to zoom through                              | `oecm`, by way of DomainMap | prism                       |
 | [Structurizr](https://structurizr.com)                            | The C4 views of the model                                | `structurizr`               | structurizr                 |
 | [ArchiPulse](https://github.com/DisruptiveWorks/archipulse)       | Landscapes, matrices and ArchiMate diagrams              | `archimate`                 | archipulse, with a database |
