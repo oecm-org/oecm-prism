@@ -288,8 +288,9 @@ export class Prism {
     this.#change(id, { status: previous === undefined ? 'waiting' : 'updating' });
     // A directory of its own each time, since the one before is served until this one is complete.
     const directory = join(this.#work, 'sites', `${id}-${++this.#siteCount}`);
+    let message: string | undefined;
     try {
-      await buildSite(SITES[id]!, this.#config, directory, signal);
+      message = await buildSite(SITES[id]!, this.#config, directory, signal);
     } catch (error) {
       if (signal.aborted || source !== this.#exported) return;
       this.#change(id, { status: 'failed', revision, message: (error as Error).message });
@@ -302,6 +303,7 @@ export class Prism {
       status: this.#sites.get(id)!.waiting ? 'updating' : 'ready',
       revision,
       entries: [{ label: this.#viewer(id)!.title, path: `/viewers/${id}/${start}` }],
+      ...(message === undefined ? {} : { message }),
     });
     if (previous !== undefined) await rm(previous, { recursive: true, force: true });
   }

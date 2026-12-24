@@ -60,7 +60,8 @@ function ViewerPage({ state, viewer, entry, active }: Props) {
   const address = entry === undefined ? undefined : addressOf(viewer, entry);
   const opens = canOpen(viewer) && address !== undefined;
   const load = (): void => setLoads(loads + 1);
-  const failure = opens && viewer.status === 'failed' ? (viewer.message ?? '') : undefined;
+  const failed = opens && viewer.status === 'failed';
+  const problem = failed ? (viewer.message ?? '') : opens ? viewer.message : undefined;
   const [reads, setReads] = useState(false);
   const files = filesOf(viewer, formats)[0];
   return (
@@ -87,14 +88,14 @@ function ViewerPage({ state, viewer, entry, active }: Props) {
           viewer.kind === 'files' && <span className="bar-source quiet">{entry?.label}</span>
         )}
         <div className="bar-status" role="status">
-          {failure !== undefined ? (
+          {problem !== undefined ? (
             <button
               type="button"
               className="bar-button bad"
               aria-expanded={reads}
               onClick={() => setReads(!reads)}
             >
-              Failed, shows the model before it
+              {failed ? 'Failed, shows the model before it' : 'Not everything is shown'}
               <DownIcon />
             </button>
           ) : stale ? (
@@ -148,7 +149,7 @@ function ViewerPage({ state, viewer, entry, active }: Props) {
           )}
         </div>
       </Bar>
-      {failure !== undefined && reads && <pre className="notice">{failure}</pre>}
+      {problem !== undefined && reads && <pre className="notice">{problem}</pre>}
       {opens ? (
         <Frame key={`${address} ${loads}`} viewer={viewer} address={address} onStale={setStale} />
       ) : (

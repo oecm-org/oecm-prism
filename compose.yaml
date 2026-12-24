@@ -61,9 +61,6 @@ services:
         oecm-examples: ${OECM_EXAMPLES:-https://github.com/oecm-org/oecm-examples.git?ref=${OECM_EXAMPLES_VERSION:-main}&keep-git-dir=true}
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
-      # To read the private repositories. It is not kept in the image.
-      secrets:
-        - GIT_AUTH_TOKEN
     init: true
     restart: unless-stopped
     depends_on:
@@ -295,10 +292,6 @@ configs:
         locations:
           - type: file
             target: /exports/backstage/catalog-info.yaml
-
-secrets:
-  GIT_AUTH_TOKEN:
-    environment: GIT_AUTH_TOKEN
 
 volumes:
   exports:
