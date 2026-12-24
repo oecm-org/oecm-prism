@@ -24,13 +24,14 @@ The header offers a list when there are several files, and loads the page again 
 
 ## `site`: a static site that is built
 
-For a tool that writes a site from the model, such as LikeC4.
+For a tool that writes a site from an exported file, such as LikeC4 or Archi.
 
-1. Add the command that builds it to `SITES` in [sites.ts](../packages/server/src/sites.ts). It gets
-   the normalized model and an empty directory.
-2. Install the tool in the [Dockerfile](../Dockerfile).
+1. Add the command that builds it to `SITES` in [sites.ts](../packages/server/src/sites.ts), with the
+   file that it reads. It writes to an empty directory.
+2. Install the tool in the [Dockerfile](../Dockerfile). When Prism should also run without it, name the
+   setting that says where it is as the `config` of the entry.
 
-The site is built after every change of the normalized model, next to the one that is shown, and
+The site is built after every change of the model, next to the one that is shown, and
 takes its place when it is complete.
 
 ## `service`: a server of its own

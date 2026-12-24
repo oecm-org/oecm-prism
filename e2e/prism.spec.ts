@@ -30,6 +30,7 @@ const VIEWERS: Record<string, { from: string; to: string }> = {
   likec4: CHANGES.component,
   structurizr: CHANGES.component,
   archipulse: CHANGES.component,
+  archi: CHANGES.component,
   backstage: CHANGES.component,
   'swagger-ui': CHANGES.http,
   asyncapi: CHANGES.events,
@@ -47,11 +48,15 @@ async function state(page: Page): Promise<PrismState> {
 /** Waits until the model of the test was exported, and with `all`, until every viewer shows it. */
 async function settled(page: Page, all = false, shown = name): Promise<void> {
   await expect
-    .poll(async () => {
-      const { model, busy, viewers } = await state(page);
-      const pending = viewers.filter(({ status }) => ['waiting', 'updating'].includes(status));
-      return [model.name, model.status, busy, all ? pending.map(({ id }) => id) : []];
-    })
+    .poll(
+      async () => {
+        const { model, busy, viewers } = await state(page);
+        const pending = viewers.filter(({ status }) => ['waiting', 'updating'].includes(status));
+        return [model.name, model.status, busy, all ? pending.map(({ id }) => id) : []];
+      },
+      // The sites are built with other programs, which take their time.
+      { timeout: all ? 90_000 : 30_000 },
+    )
     .toEqual([shown, 'valid', false, []]);
 }
 
@@ -62,9 +67,16 @@ const frame = (page: Page, title: string): FrameLocator =>
 const openList = (page: Page): Promise<void> =>
   page.getByRole('heading', { level: 1 }).getByRole('button').click();
 
+/** Clicks the tile of a viewer, or its line in the list. The name of one can begin that of another. */
+const choose = (page: Page, title: string): Promise<void> =>
+  page
+    .getByRole('navigation', { name: 'Viewers' })
+    .getByText(new RegExp(`^${title}\\b`))
+    .click();
+
 /** Opens a viewer from its tile or from the list, and waits until it shows its part of the example. */
 async function open(page: Page, { id, title }: ViewerState): Promise<void> {
-  await page.getByRole('navigation', { name: 'Viewers' }).getByText(title).click();
+  await choose(page, title);
   await expect(page).toHaveURL(new RegExp(`/view/${id}$`));
   // Backstage asks who is there, and remembers it for as long as the browser does.
   if (id === 'backstage') await frame(page, title).getByRole('button', { name: 'Enter' }).click();
@@ -247,7 +259,7 @@ test('shows a change of the model in every open viewer by itself', async ({ page
   );
   for (const { id, title } of viewers.filter(({ follows }) => follows === 'notice')) {
     await openList(page);
-    await page.getByRole('navigation', { name: 'Viewers' }).getByText(title).click();
+    await choose(page, title);
     await page.getByRole('button', { name: 'Load again' }).click();
     await expect(frame(page, title).getByText(VIEWERS[id]!.to).first(), id).toBeAttached();
   }

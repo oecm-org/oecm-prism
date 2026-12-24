@@ -1,18 +1,27 @@
-// The viewers that are a static site built from the model: DomainMap and the LikeC4 page that
-// DomainMap builds.
+// The viewers that are a static site built from the model: DomainMap, the LikeC4 page that DomainMap
+// builds, and the report of Archi.
 
 import { spawn } from 'node:child_process';
-import { mkdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, rm } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import type { Config } from './config.ts';
 
 export interface SiteBuilder {
-  /** The arguments of Node.js that write the site of a normalized model to a directory. */
-  command(domainMap: string, model: string, output: string): string[];
+  /** The exported file that it is built from. */
+  model: string;
+  /** The program, with its arguments, that writes the site of that file to a directory. */
+  command(config: Config, model: string, output: string): string[];
+  /** What to open below the address of the site, when its first page says too little. */
+  start?(output: string): Promise<string>;
 }
+
+const REPORT = resolve(import.meta.dirname, '../../archi/report.sh');
 
 export const SITES: Readonly<Record<string, SiteBuilder>> = {
   'domain-map': {
-    command: (domainMap, model, output) => [
+    model: 'oecm/oecm.json',
+    command: ({ domainMap }, model, output) => [
+      process.execPath,
       join(domainMap, 'packages/cli/src/main.ts'),
       'site',
       model,
@@ -21,7 +30,9 @@ export const SITES: Readonly<Record<string, SiteBuilder>> = {
     ],
   },
   likec4: {
-    command: (domainMap, model, output) => [
+    model: 'oecm/oecm.json',
+    command: ({ domainMap }, model, output) => [
+      process.execPath,
       join(domainMap, 'tools/likec4/build.ts'),
       model,
       '--output',
@@ -31,6 +42,16 @@ export const SITES: Readonly<Record<string, SiteBuilder>> = {
       '../domain-map/',
     ],
   },
+  archi: {
+    model: 'archimate/model.xml',
+    command: ({ archi }, model, output) => [REPORT, archi!, model, output],
+    // Its first page has only the description of the model, and the diagrams are three clicks away.
+    async start(output) {
+      const page = await readFile(join(output, 'index.html'), 'utf8');
+      const view = /href="model\/views\/([^"]+)\.html"/.exec(page)?.[1];
+      return view === undefined ? '' : `?${new URLSearchParams({ view })}`;
+    },
+  },
 };
 
 export class SiteError extends Error {}
@@ -38,27 +59,26 @@ export class SiteError extends Error {}
 /** Builds a site into an empty directory. */
 export async function buildSite(
   builder: SiteBuilder,
-  domainMap: string,
-  model: string,
+  config: Config,
   output: string,
   signal: AbortSignal,
 ): Promise<void> {
   await rm(output, { recursive: true, force: true });
   await mkdir(output, { recursive: true });
   try {
-    await runNode(builder.command(domainMap, model, output), signal);
+    await run(builder.command(config, join(config.exports, builder.model), output), signal);
   } catch (error) {
     await rm(output, { recursive: true, force: true });
     throw error;
   }
 }
 
-/** Runs a Node.js program; its output becomes the error when it fails. */
-function runNode(args: string[], signal: AbortSignal): Promise<void> {
+/** Runs a program; its output becomes the error when it fails. */
+function run([program, ...args]: string[], signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason as Error);
     // A process group, because the builders start programs of their own, which have to stop too.
-    const child = spawn(process.execPath, args, {
+    const child = spawn(program!, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
     });

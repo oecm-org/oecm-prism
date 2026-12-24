@@ -44,6 +44,8 @@ export interface Config {
   examples: string;
   /** A checkout of domain-map with its dependencies and the built viewer. */
   domainMap: string;
+  /** Archi; without it, its report is left out. */
+  archi: string | undefined;
   /** The built portal. */
   portal: string;
   structurizr: ServiceConfig | undefined;
@@ -103,6 +105,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     tools: resolve(text('OECM_TOOLS_DIR') ?? join(REPOSITORY, '../oecm-tools')),
     examples: resolve(text('OECM_EXAMPLES_DIR') ?? join(REPOSITORY, '../oecm-examples')),
     domainMap: resolve(text('DOMAIN_MAP_DIR') ?? join(REPOSITORY, '../domain-map')),
+    archi: text('ARCHI_DIR'),
     portal: resolve(text('PRISM_PORTAL_DIR') ?? join(REPOSITORY, 'packages/portal/dist')),
     structurizr: service('STRUCTURIZR'),
     archipulse:

@@ -41,7 +41,7 @@ only the examples.
 Edit the model while it runs. A saved change is exported within a few seconds; the LikeC4 page takes
 about ten.
 
-All images together take about 5 GB of disk, most of it for Marquez and Backstage. To leave out the
+All images together take about 6 GB of disk, most of it for Marquez and Backstage. To leave out the
 viewers that need a server of their own, name what to start: `docker compose up prism`, or
 `docker compose up prism structurizr`. The tiles of the others say that they are not running.
 
@@ -72,6 +72,7 @@ first page shows at its end which commits run.
 | [LikeC4](https://likec4.dev)                                      | C4 diagrams to zoom through                              | `oecm`, by way of DomainMap | prism                       |
 | [Structurizr](https://structurizr.com)                            | The C4 views of the model                                | `structurizr`               | structurizr                 |
 | [ArchiPulse](https://github.com/DisruptiveWorks/archipulse)       | Landscapes, matrices and ArchiMate diagrams              | `archimate`                 | archipulse, with a database |
+| [Archi](https://www.archimatetool.com)                            | ArchiMate diagrams with the elements in them             | `archimate`                 | prism                       |
 | [Swagger UI](https://github.com/swagger-api/swagger-ui)           | HTTP interfaces                                          | `openapi`, `documents`      | the browser                 |
 | [AsyncAPI](https://github.com/asyncapi/asyncapi-react)            | Event-driven interfaces                                  | `asyncapi`, `documents`     | the browser                 |
 | [GraphQL Voyager](https://github.com/graphql-kit/graphql-voyager) | GraphQL interfaces as a graph of types                   | `graphql`, `documents`      | the browser                 |
@@ -83,7 +84,7 @@ first page shows at its end which commits run.
 The page "Files" shows, copies and downloads the files of all formats of oecm-tools, also
 those that no viewer here opens, for other programs:
 
-- **ArchiMate** also opens in Archi, which is a desktop program.
+- **ArchiMate** also opens in the desktop program of Archi, whose report is one of the viewers.
 - **SQL, MongoDB, DynamoDB and Elasticsearch** are definitions that need a database to be seen in.
 - **Avro, Protocol Buffers, JSON Schema, CALM, PROV-O and SKOS** have no viewer that runs by itself
   and shows more than the text.

@@ -58,6 +58,7 @@ export default defineConfig({
       '/exports': server,
       '/viewers/domain-map': server,
       '/viewers/likec4': server,
+      '/viewers/archi': server,
     },
   },
 });
