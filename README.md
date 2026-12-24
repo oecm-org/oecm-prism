@@ -17,8 +17,9 @@ You need Docker, the file [compose.yaml](compose.yaml) in a directory of its own
 Docker takes everything else from GitHub and builds it.
 
 1. DomainMap and Prism are private repositories, so Docker needs a token that can read them. Make a
-   [fine-grained token](https://github.com/settings/personal-access-tokens/new) with access to only
-   the repositories `domain-map` and `oecm-prism`, and the permission **Contents: Read-only**.
+   [fine-grained token](https://github.com/settings/personal-access-tokens/new) with `oecm-org` as
+   its resource owner, access to only the repositories `domain-map` and `oecm-prism`, and the
+   permission **Contents: Read-only**.
 2. Next to compose.yaml, make a file `.env` with the token and the directory of the model. Keep it to
    yourself. [.env.example](.env.example) lists the other settings.
 
