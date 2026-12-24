@@ -26,6 +26,8 @@ export interface Config {
   port: number;
   /** The interface to listen on. */
   host: string;
+  /** Where the browser opens this server, when that is not its port on this computer. */
+  address: string | undefined;
   /** The names that requests may address this server by; "*" for any. */
   allowedHosts: string[];
   /** The directory with the model of the user. */
@@ -96,6 +98,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: number('PRISM_PORT', 8080, 0),
     host: text('PRISM_LISTEN') ?? '127.0.0.1',
+    address: url('PRISM_ADDRESS'),
     allowedHosts: readHosts(env),
     model,
     hasModel: text('OECM_MODEL_DIR') !== undefined || existsSync(model),

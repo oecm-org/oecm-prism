@@ -28,11 +28,15 @@ Docker takes everything else from GitHub and builds it.
    OECM_MODEL_DIR=/path/to/model
    ```
 
-3. Start it, and open <http://localhost:8080>. The first time takes some minutes.
+3. Start it. The first time takes some minutes. When the viewers are ready, the terminal ends with the
+   address to open, <http://localhost:8080> by default.
 
    ```sh
    docker compose up --build
    ```
+
+   What the viewers with a server of their own log is not shown there, as they name addresses that
+   work only inside. `docker compose logs` has it, for one that does not start.
 
 The first page can also show the models of
 [oecm-examples](https://github.com/oecm-org/oecm-examples) instead of yours, to see what each viewer
@@ -164,7 +168,7 @@ Prism can read the whole model. To open it to a trusted network, set
 - `PRISM_HOSTS` to the names under which Prism and the viewers are opened, such as
   `prism.example.com`. Requests for other names are refused;
 - `PRISM_ADDRESS` and `BACKSTAGE_ADDRESS` to the full addresses of the two, since Backstage works
-  only under the one that it knows.
+  only under the one that it knows. The terminal names the first one when Prism is ready.
 
 Behind a reverse proxy that gives each service a name, `STRUCTURIZR_ADDRESS`, `ARCHIPULSE_ADDRESS`
 and `MARQUEZ_ADDRESS` take a full address as well. Their names then belong in `PRISM_HOSTS`,

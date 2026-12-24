@@ -1,3 +1,4 @@
+import { announce } from './announce.ts';
 import { ConfigError, readConfig, type Config } from './config.ts';
 import { createHttpServer } from './http.ts';
 import { Prism } from './prism.ts';
@@ -20,8 +21,7 @@ server.on('error', (error) => {
 server.listen(config.port, config.host, () => {
   const address = server.address();
   const port = typeof address === 'object' && address !== null ? address.port : config.port;
-  console.log(`OECM Prism listens on http://${config.host}:${port}`);
-  console.log(`It reads the model in ${config.model} and exports it to ${config.exports}`);
+  announce(prism.store, config.address ?? `http://localhost:${port}`);
 });
 await prism.start();
 

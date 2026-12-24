@@ -3,6 +3,9 @@
 # "docker compose up" starts all of them. To leave out the ones that need a server of their own,
 # name what to start: "docker compose up prism", or "docker compose up prism structurizr".
 #
+# The terminal shows only what Prism and the gateway say, and ends with the address. The others name
+# addresses of their own there, which only work inside: "docker compose logs backstage" shows them.
+#
 # This file and the directory of the model are all that is needed: Docker takes the sources from
 # GitHub and builds the image from them.
 #
@@ -73,6 +76,8 @@ services:
       OECM_MODEL_FILE: ${OECM_MODEL_FILE:-}
       PRISM_POLL_INTERVAL: ${PRISM_POLL_INTERVAL:-1000}
       PRISM_HOSTS: ${PRISM_HOSTS:-}
+      # Where the browser opens it, to say so in the terminal.
+      PRISM_ADDRESS: ${PRISM_ADDRESS:-http://localhost:${PRISM_PORT:-8080}}
       # Where this container reaches each service, and the port where the browser does.
       STRUCTURIZR_URL: http://structurizr:8080
       STRUCTURIZR_ADDRESS: ${STRUCTURIZR_ADDRESS:-:${STRUCTURIZR_PORT:-8081}}
@@ -101,6 +106,7 @@ services:
       - structurizr:/exports/structurizr
 
   structurizr:
+    attach: false
     # Named by its digest: the latest one of October 2026, which the journeys ran with.
     image: structurizr/structurizr@${STRUCTURIZR_DIGEST:-sha256:8aebde645a7cc8d3b9e1e774cd6d75a84ce45d74ae70eb783876182fe7db31a2}
     command: local
@@ -121,6 +127,7 @@ services:
           nocopy: true
 
   archipulse:
+    attach: false
     # There is no image of it, so it is built from the sources of this release.
     image: oecm-prism-archipulse
     build:
@@ -148,6 +155,7 @@ services:
 
   # Only archipulse reaches it, and it holds nothing that is not exported from the model.
   archipulse-db:
+    attach: false
     image: postgres:16-alpine
     restart: unless-stopped
     networks:
@@ -165,6 +173,7 @@ services:
       - archipulse:/var/lib/postgresql/data
 
   marquez:
+    attach: false
     # The image of its project, version 0.50.0, with the fonts that its page would get from Google.
     image: oecm-prism-marquez
     build:
@@ -181,6 +190,7 @@ services:
       WEB_PORT: 3000
 
   marquez-api:
+    attach: false
     image: marquezproject/marquez:0.50.0
     restart: unless-stopped
     depends_on:
@@ -195,6 +205,7 @@ services:
 
   # Only marquez-api reaches it, and it holds nothing that is not exported from the model.
   marquez-db:
+    attach: false
     image: postgres:16-alpine
     restart: unless-stopped
     networks:
@@ -212,6 +223,7 @@ services:
       - marquez:/var/lib/postgresql/data
 
   backstage:
+    attach: false
     image: ghcr.io/backstage/backstage:1.55.2
     command:
       - node

@@ -150,7 +150,9 @@ export class Prism {
         duration: Math.round(performance.now() - started),
       });
       const { status, name, problemCount } = report.model;
-      console.log(`Model ${name ?? ''} is ${status} (${problemCount} problems)`);
+      const what = name === undefined ? 'The model' : `The model "${name}"`;
+      const problems = `${problemCount} problem${problemCount === 1 ? '' : 's'}`;
+      console.log(`${what} is ${status}, with ${problems}.`);
     } catch (error) {
       if (signal.aborted || source !== this.#source) return;
       console.error(error);
