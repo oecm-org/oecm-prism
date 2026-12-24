@@ -1,7 +1,7 @@
 # Adding a viewer
 
 A viewer reads one or more export formats of
-[oecm-tools](https://github.com/apostx/oecm-tools). If the format does not exist yet, it is added
+[oecm-tools](https://github.com/oecm-org/oecm-tools). If the format does not exist yet, it is added
 there first; Prism picks up new formats by itself.
 
 Every viewer has an entry in [registry.ts](../packages/server/src/registry.ts) with its title, a

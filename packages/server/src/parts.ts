@@ -10,7 +10,7 @@ const PRISM = resolve(import.meta.dirname, '../../..');
 export async function readParts({ tools, domainMap, examples }: Config): Promise<Part[]> {
   const part = async (name: string, directory: string): Promise<Part> => ({
     name,
-    homepage: `https://github.com/apostx/${name}`,
+    homepage: `https://github.com/oecm-org/${name}`,
     version: await versionOf(directory),
     revision: await commitOf(join(directory, '.git')),
   });

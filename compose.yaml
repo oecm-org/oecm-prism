@@ -51,11 +51,11 @@ services:
     image: oecm-prism
     # Each version is a branch, a tag or a commit. The commit is kept for the overview.
     build: &build
-      context: ${OECM_PRISM:-https://github.com/apostx/oecm-prism.git?ref=${OECM_PRISM_VERSION:-main}&keep-git-dir=true}
+      context: ${OECM_PRISM:-https://github.com/oecm-org/oecm-prism.git?ref=${OECM_PRISM_VERSION:-main}&keep-git-dir=true}
       additional_contexts:
-        oecm-tools: ${OECM_TOOLS:-https://github.com/apostx/oecm-tools.git?ref=${OECM_TOOLS_VERSION:-main}&keep-git-dir=true}
-        domain-map: ${DOMAIN_MAP:-https://github.com/apostx/domain-map.git?ref=${DOMAIN_MAP_VERSION:-main}&keep-git-dir=true}
-        oecm-examples: ${OECM_EXAMPLES:-https://github.com/apostx/oecm-examples.git?ref=${OECM_EXAMPLES_VERSION:-main}&keep-git-dir=true}
+        oecm-tools: ${OECM_TOOLS:-https://github.com/oecm-org/oecm-tools.git?ref=${OECM_TOOLS_VERSION:-main}&keep-git-dir=true}
+        domain-map: ${DOMAIN_MAP:-https://github.com/oecm-org/domain-map.git?ref=${DOMAIN_MAP_VERSION:-main}&keep-git-dir=true}
+        oecm-examples: ${OECM_EXAMPLES:-https://github.com/oecm-org/oecm-examples.git?ref=${OECM_EXAMPLES_VERSION:-main}&keep-git-dir=true}
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
       # To read the private repositories. It is not kept in the image.
