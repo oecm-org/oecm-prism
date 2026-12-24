@@ -16,8 +16,11 @@ interface LineageEvent {
   outputs?: Dataset[];
 }
 
-/** The namespace that has the lineage in Marquez. */
-const NAMESPACE = 'oecm-prism';
+/**
+ * The namespace that has the lineage in Marquez: the one that Marquez makes by itself. Its lists open
+ * with the first one, which would otherwise be that one, with nothing in it.
+ */
+const NAMESPACE = 'default';
 
 /**
  * Makes Marquez show exactly the exported events. Events only ever add to Marquez, so the namespaces
@@ -61,7 +64,7 @@ function together(value: unknown): unknown {
   );
   const { namespace, name } = moved;
   if (typeof namespace !== 'string' || typeof name !== 'string') return moved;
-  const identifier = namespace === 'default' || name.startsWith(`${namespace}/`);
+  const identifier = namespace === NAMESPACE || name.startsWith(`${namespace}/`);
   return { ...moved, namespace: NAMESPACE, name: identifier ? name : `${namespace}.${name}` };
 }
 

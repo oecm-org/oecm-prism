@@ -224,28 +224,25 @@ describe('Prism', () => {
     answers = true;
     const sent = await until(state, (now) => viewer(now, 'marquez').status === 'ready');
     expect(calls).toEqual([
-      'DELETE /api/v1/namespaces/oecm-prism ',
+      'DELETE /api/v1/namespaces/default ',
       'POST /api/v1/lineage load',
       'POST /api/v1/lineage clean',
     ]);
     expect(viewer(sent, 'marquez')).toMatchObject({
       address: ':8082',
-      entries: [
-        { path: '/lineage/job/oecm-prism/clean' },
-        { path: '/lineage/job/oecm-prism/load' },
-      ],
+      entries: [{ path: '/lineage/job/default/clean' }, { path: '/lineage/job/default/load' }],
     });
     // Marquez lists one namespace at a time, and the time of an event as that of the last change.
     expect(events[0]!.inputs).toEqual([
-      { namespace: 'oecm-prism', name: 'warehouse/items' },
-      { namespace: 'oecm-prism', name: 'warehouse/items.stock' },
+      { namespace: 'default', name: 'warehouse/items' },
+      { namespace: 'default', name: 'warehouse/items.stock' },
     ]);
     expect(Date.now() - Date.parse(events[0]!.eventTime)).toBeLessThan(60_000);
 
     calls.length = 0;
     await write(config.model, { 'oecm.json': model({ name: 'First', jobs: [] }) });
     await until(state, (now) => viewer(now, 'marquez').status === 'empty');
-    expect(calls).toEqual(['DELETE /api/v1/namespaces/oecm-prism ']);
+    expect(calls).toEqual(['DELETE /api/v1/namespaces/default ']);
   });
 });
 
