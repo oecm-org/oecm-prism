@@ -85,6 +85,7 @@ export interface ViewerState {
    * - `offline`: the service does not answer, mostly because it was not started.
    */
   status: 'waiting' | 'ready' | 'updating' | 'empty' | 'failed' | 'offline';
+  /** Why it failed or is offline; when it is ready, what of the model it does not show. */
   message?: string;
   /**
    * Where the browser opens it: a path of this server, or for a service its URL or only a port of

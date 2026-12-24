@@ -9,6 +9,13 @@ home=$3/.archi
 mkdir -p "$home"
 trap 'rm -rf "$home"' EXIT
 
+# A plain background behind the names of lines. As it comes, Archi cuts a hole for each name instead,
+# of which every one goes over the whole diagram: with hundreds of them, that takes minutes.
+settings=$home/data/.metadata/.plugins/org.eclipse.core.runtime/.settings
+mkdir -p "$settings"
+printf 'eclipse.preferences.version=1\nconnectionLabelStrategy=1\n' \
+  >"$settings/com.archimatetool.editor.prefs"
+
 # It opens no window, but it draws the diagrams with a library that needs a screen. It also ends well
 # after an error, which its output then tells; the templates of the report write a lot next to that.
 GDK_BACKEND=x11 xvfb-run --auto-servernum "$JAVA_HOME/bin/java" \

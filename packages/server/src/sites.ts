@@ -2,8 +2,9 @@
 // builds, and the report of Archi.
 
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { drawable } from './archi.ts';
 import type { Config } from './config.ts';
 
 export interface SiteBuilder {
@@ -11,6 +12,8 @@ export interface SiteBuilder {
   model: string;
   /** The program, with its arguments, that writes the site of that file to a directory. */
   command(config: Config, model: string, output: string): string[];
+  /** The file without what the program cannot cope with, and what to say about that. */
+  prepare?(content: string): { content: string; message: string } | undefined;
   /** What to open below the address of the site, when its first page says too little. */
   start?(output: string): Promise<string>;
 }
@@ -45,6 +48,11 @@ export const SITES: Readonly<Record<string, SiteBuilder>> = {
   archi: {
     model: 'archimate/model.xml',
     command: ({ archi }, model, output) => [REPORT, archi!, model, output],
+    prepare(file) {
+      const { content, left } = drawable(file);
+      if (left.length === 0) return undefined;
+      return { content, message: `Too large for Archi to draw, and left out: ${left.join(', ')}` };
+    },
     // Its first page has only the description of the model, and the diagrams are three clicks away.
     async start(output) {
       const page = await readFile(join(output, 'index.html'), 'utf8');
@@ -56,20 +64,28 @@ export const SITES: Readonly<Record<string, SiteBuilder>> = {
 
 export class SiteError extends Error {}
 
-/** Builds a site into an empty directory. */
+/** Builds a site into an empty directory; gives what there is to say about it, if anything. */
 export async function buildSite(
   builder: SiteBuilder,
   config: Config,
   output: string,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<string | undefined> {
+  const exported = join(config.exports, builder.model);
+  const reduced = `${output}.model`;
   await rm(output, { recursive: true, force: true });
   await mkdir(output, { recursive: true });
   try {
-    await run(builder.command(config, join(config.exports, builder.model), output), signal);
+    const prepared = builder.prepare?.(await readFile(exported, 'utf8'));
+    if (prepared !== undefined) await writeFile(reduced, prepared.content);
+    const model = prepared === undefined ? exported : reduced;
+    await run(builder.command(config, model, output), signal);
+    return prepared?.message;
   } catch (error) {
     await rm(output, { recursive: true, force: true });
     throw error;
+  } finally {
+    await rm(reduced, { force: true });
   }
 }
 
