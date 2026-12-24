@@ -207,6 +207,29 @@ OECM_PRISM=. OECM_MODEL_DIR=.prism/e2e/model docker compose up --build --detach
 PRISM_URL=http://localhost:8080 npm run test:e2e
 ```
 
+## Demo
+
+The demo is Prism with the examples as a directory of files, for a web server that runs nothing, such
+as GitHub Pages. It has every viewer: what the services answer is recorded, and their pages get it from
+there. Nothing can be changed in it, and what a page asks beyond that is missing.
+
+It is made from a Prism that runs with Compose and has only the examples. The name keeps its volumes
+apart from those of your own Prism, which has to be stopped for the ports:
+
+```sh
+export COMPOSE_PROJECT_NAME=oecm-prism-demo OECM_MODEL_DIR=
+docker compose up --build --detach
+npm run demo -- .prism/demo                 # about two minutes; the directory must be empty
+npm run test:demo                           # browser journeys through it
+node tools/demo/serve.ts .prism/demo        # http://localhost:8088/oecm-prism-demo/
+docker compose down --volumes
+```
+
+`docker compose` is asked for the services, so the variable has to be set for all of these commands.
+[services.ts](tools/demo/services.ts) says what is recorded, and what is changed in the pages of the
+services so that they work without one. The build fails when a new version of a service no longer has
+what is changed there.
+
 ## License
 
 [Apache License 2.0](LICENSE). The viewers have licenses of their own; see [NOTICE](NOTICE).

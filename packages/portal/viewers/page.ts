@@ -1,7 +1,10 @@
 // What the pages of the viewers have in common: each shows the exported file that its address
-// names, such as "?file=/exports/openapi/orders.openapi.yaml".
+// names, such as "?file=/exports/openapi/orders.openapi.yaml". In the demo, the exports of each example
+// are in a directory of its own, and the whole of it can be below a path.
 
 import './page.css';
+
+const EXPORTS = /^(models\/[^/]+\/)?exports\//;
 
 export interface ExportedFile {
   url: string;
@@ -14,9 +17,10 @@ export async function showFile(
 ): Promise<void> {
   const element = document.getElementById('viewer')!;
   try {
-    const url = new URL(new URLSearchParams(location.search).get('file') ?? '', location.origin);
+    const portal = new URL('../..', location.href).href;
+    const url = new URL(new URLSearchParams(location.search).get('file') ?? '', portal);
     // Only exports of this server: a link must not make the page show a file of another one.
-    if (url.origin !== location.origin || !url.pathname.startsWith('/exports/'))
+    if (!url.href.startsWith(portal) || !EXPORTS.test(url.href.slice(portal.length)))
       throw new Error('The address names no exported file.');
     const response = await fetch(url);
     if (!response.ok) throw new Error(await response.text());

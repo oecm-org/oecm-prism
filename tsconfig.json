@@ -18,6 +18,7 @@
     "packages/server/src",
     "packages/server/test",
     "e2e",
+    "tools",
     "playwright.config.ts",
     "vitest.config.ts"
   ]

@@ -43,10 +43,13 @@ function licenses(): Plugin {
   };
 }
 
-export default defineConfig({
+// The demo has relative addresses, since it can be put below any path.
+export default defineConfig(({ mode }) => ({
   root: import.meta.dirname,
+  base: mode === 'demo' ? './' : '/',
   plugins: [react(), licenses()],
   build: {
+    outDir: mode === 'demo' ? 'dist-demo' : 'dist',
     rolldownOptions: { input: [join(import.meta.dirname, 'index.html'), ...viewers] },
     // The bundles of the viewers are large; each loads only when it is opened.
     chunkSizeWarningLimit: 5000,
@@ -61,4 +64,4 @@ export default defineConfig({
       '/viewers/archi': server,
     },
   },
-});
+}));

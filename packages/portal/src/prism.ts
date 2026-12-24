@@ -2,6 +2,8 @@
 
 import type { FormatState, PrismState, ViewerEntry, ViewerState } from '@oecm-prism/server/state';
 import { useSyncExternalStore } from 'react';
+import { connectDemo } from './demo.ts';
+import { changeModel, DEMO } from './router.tsx';
 
 export type {
   FormatState,
@@ -30,6 +32,7 @@ function change(next: Partial<Connection>): void {
  * server, so if tabs in the background kept theirs, a seventh tab would show nothing at all.
  */
 export function connect(): void {
+  if (DEMO) return void connectDemo((state) => change({ state }));
   let events: EventSource | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   const open = (): void => {
@@ -66,6 +69,7 @@ export async function exportAgain(): Promise<void> {
 }
 
 export async function showModel(id: string): Promise<void> {
+  if (DEMO) return changeModel(id);
   await fetch(`/api/model?id=${encodeURIComponent(id)}`, { method: 'POST' });
 }
 
@@ -91,6 +95,12 @@ export function addressOf(viewer: ViewerState, entry: ViewerEntry): string {
     ? `${location.protocol}//${location.hostname}${viewer.address}`
     : viewer.address;
   return `${base}${entry.path}`;
+}
+
+/** Where the browser gets an exported file. */
+export function exportAddress({ shown }: PrismState, format: string, path: string): string {
+  const file = [format, ...path.split('/')].map(encodeURIComponent).join('/');
+  return `${DEMO ? `models/${shown}` : ''}/exports/${file}`;
 }
 
 export function filesOf(viewer: ViewerState, formats: FormatState[]): FormatState[] {

@@ -11,7 +11,7 @@ import {
   type PrismState,
   type ViewerState,
 } from './prism.ts';
-import { filesAddress, Link, viewerAddress } from './router.tsx';
+import { DEMO, filesAddress, Link, viewerAddress } from './router.tsx';
 import { ThemeButton } from './theme.tsx';
 
 /** All viewers as tiles. Like them, it stays where it was while another page is shown. */
@@ -30,16 +30,18 @@ export function Home({ state, active }: { state: PrismState; active: boolean }) 
           <Link href={filesAddress()} className="button">
             <FilesIcon /> Files
           </Link>
-          <button
-            type="button"
-            className="button button-icon"
-            aria-label="Export again"
-            title="Export again"
-            disabled={busy}
-            onClick={() => void exportAgain()}
-          >
-            <ReloadIcon />
-          </button>
+          {!DEMO && (
+            <button
+              type="button"
+              className="button button-icon"
+              aria-label="Export again"
+              title="Export again"
+              disabled={busy}
+              onClick={() => void exportAgain()}
+            >
+              <ReloadIcon />
+            </button>
+          )}
           <ThemeButton />
         </div>
       </header>
@@ -63,13 +65,18 @@ export function Home({ state, active }: { state: PrismState; active: boolean }) 
         <span className="facts" role="group" aria-label="Versions">
           {parts.map(({ name, homepage, version, revision }) => (
             <span key={name}>
-              <a
-                href={revision === undefined ? homepage : `${homepage}/commits/${revision}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {name}
-              </a>{' '}
+              {/* Who sees the demo may not see every one of the repositories. */}
+              {DEMO ? (
+                name
+              ) : (
+                <a
+                  href={revision === undefined ? homepage : `${homepage}/commits/${revision}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {name}
+                </a>
+              )}{' '}
               {version} {revision !== undefined && <code>{revision.slice(0, 7)}</code>}
             </span>
           ))}
@@ -130,6 +137,7 @@ function Tile({ viewer, model }: { viewer: ViewerState; model: ModelState }) {
 
 function ModelStatus({ state }: { state: PrismState }) {
   const { model, formats, busy, exportedAt, duration = 0 } = state;
+  if (DEMO) return <p className="status">Demo</p>;
   const errors = model.problems.filter(({ severity }) => severity === 'error').length;
   const kept = formats.length > 0 ? ', showing the last valid model' : '';
   const text = {

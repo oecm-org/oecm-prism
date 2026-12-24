@@ -1,0 +1,16 @@
+Demo of OECM Prism
+Copyright 2026 The OECM authors
+
+This demo is licensed under the Apache License, Version 2.0 (see LICENSE). It contains the pages of
+these viewers, each under its own license:
+
+- the portal and the viewers in it: see licenses/
+- DomainMap (Apache-2.0): https://github.com/apostx/domain-map
+- LikeC4 (MIT): https://likec4.dev
+- the report of Archi (MIT): https://www.archimatetool.com
+- Structurizr (Apache-2.0): https://structurizr.com
+- ArchiPulse (Apache-2.0): https://github.com/DisruptiveWorks/archipulse
+- Marquez (Apache-2.0): https://marquezproject.ai
+- Backstage (Apache-2.0): https://backstage.io
+
+The fonts Open Sans, Inconsolata, Karla and Source Code Pro are under the SIL Open Font License 1.1.

@@ -71,3 +71,10 @@ Add what the viewer shows of the example model to `VIEWERS` in
 [prism.spec.ts](../e2e/prism.spec.ts). The journeys then open it from its tile, and check that
 it shows a change of the model by itself. Another one checks that nothing that its page asks of
 other servers arrives there.
+
+## The demo
+
+The [demo](../README.md#demo) takes a viewer of the kinds `files` and `site` as it is. For a `service`,
+add to `SERVICES` in [services.ts](../tools/demo/services.ts) what to record of its answers and how to
+get its pages, and to [pages](../tools/demo/pages) the script that answers them. Add what the viewer
+shows to `SHOWN` in [demo.spec.ts](../tools/demo/test/demo.spec.ts).
