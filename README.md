@@ -16,19 +16,14 @@ to the internet, and the pages may not send anything to other servers.
 You need Docker, the file [compose.yaml](compose.yaml) in a directory of its own, and your model.
 Docker takes everything else from GitHub and builds it.
 
-1. DomainMap and Prism are private repositories, so Docker needs a token that can read them. Make a
-   [fine-grained token](https://github.com/settings/personal-access-tokens/new) with `oecm-org` as
-   its resource owner, access to only the repositories `domain-map` and `oecm-prism`, and the
-   permission **Contents: Read-only**.
-2. Next to compose.yaml, make a file `.env` with the token and the directory of the model. Keep it to
-   yourself. [.env.example](.env.example) lists the other settings.
+1. Next to compose.yaml, make a file `.env` with the directory of the model.
+   [.env.example](.env.example) lists the other settings.
 
    ```sh
-   GIT_AUTH_TOKEN=github_pat_...
    OECM_MODEL_DIR=/path/to/model
    ```
 
-3. Start it. The first time takes some minutes. When the viewers are ready, the terminal ends with the
+2. Start it. The first time takes some minutes. When the viewers are ready, the terminal ends with the
    address to open, <http://localhost:8080> by default.
 
    ```sh
@@ -116,6 +111,8 @@ your browser ──► gateway ──► prism, structurizr, archipulse, marquez
   page lists the errors with their file and line.
 - **A viewer that fails** does not hold up the others. When DomainMap, for example,
   cannot read a model, it and LikeC4 say why and the other viewers work.
+- **Archi** draws each diagram as one image, and writes no report when it cannot draw one. A diagram
+  that is too large for it is left out, and the header of the viewer names it.
 - **OECM 1.1** is read by every viewer. DomainMap and LikeC4 show such a model as they show one of
   1.0, without what the version adds, such as AI resources.
 - **What Structurizr writes** next to its export is kept in the volume `structurizr`, such as the
