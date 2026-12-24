@@ -77,4 +77,8 @@ other servers arrives there.
 The [demo](../README.md#demo) takes a viewer of the kinds `files` and `site` as it is. For a `service`,
 add to `SERVICES` in [services.ts](../tools/demo/services.ts) what to record of its answers and how to
 get its pages, and to [pages](../tools/demo/pages) the script that answers them. Add what the viewer
-shows to `SHOWN` in [demo.spec.ts](../tools/demo/test/demo.spec.ts).
+shows to `SHOWN` in [viewers.ts](../tools/demo/test/viewers.ts).
+
+That a page opens does not say that it is right. [content.spec.ts](../tools/demo/test/content.spec.ts)
+compares what the viewers show of the four examples with what the models say: add a check of what
+matters in the new one, and what to look for in it to [the guide](viewers.md).

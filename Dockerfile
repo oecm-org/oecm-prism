@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1
 
 # The portal, the exporters of oecm-tools and the viewers that need no server of their own. The
-# sources of oecm-tools, domain-map and oecm-examples come in as build contexts of these names, which
-# compose.yaml sets.
+# sources of oecm-tools, domain-map, oecm-examples and ArchiPulse come in as the build contexts that
+# compose.yaml names.
 
 ARG NODE_IMAGE=node:24-bookworm-slim
+ARG GO_IMAGE=golang:1.25-bookworm
 
 FROM ${NODE_IMAGE} AS build
 ENV npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false
@@ -51,6 +52,33 @@ RUN sed -i -E \
     -e 's#<link [^>]*https://fonts\.[^>]*>##g' \
     -e 's#</head>#<link href="fonts/fonts.css" rel="stylesheet"></head>#' dist/index.html \
   && ! grep -q https:// dist/index.html
+
+# Another one: ArchiPulse, which offers no image of its own, as its own Dockerfile builds it, but with
+# the changes that the patch tells of. It needs no certificates, as it reaches no other server.
+FROM build AS archipulse-page
+WORKDIR /src
+COPY --from=archipulse-source cmd/archipulse/ui .
+RUN npm ci && npm run build
+
+FROM ${GO_IMAGE} AS archipulse-server
+WORKDIR /src
+COPY --from=archipulse-source go.mod go.sum ./
+RUN go mod download
+COPY --from=archipulse-source . .
+COPY --from=archipulse-page /src/dist cmd/archipulse/ui/dist
+COPY packages/archipulse/technology.patch /tmp/
+RUN git apply /tmp/technology.patch \
+  && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /archipulse ./cmd/archipulse
+
+FROM alpine:3.21 AS archipulse
+WORKDIR /app
+COPY --from=archipulse-server /archipulse ./
+COPY --from=archipulse-source migrations migrations
+COPY --from=archipulse-source examples examples
+COPY --from=archipulse-source LICENSE ./
+COPY --from=archipulse-source --chmod=755 entrypoint.sh ./
+EXPOSE 8080
+ENTRYPOINT ["./entrypoint.sh"]
 
 # Archi, whose report of the ArchiMate export is one of the viewers. It is offered for Linux on x86-64
 # only, but just the library of its windows depends on the processor, and that is there for both. Its

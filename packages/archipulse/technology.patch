@@ -1,0 +1,72 @@
+What Prism changes in ArchiPulse 0.6.0, whose sources are at
+https://github.com/DisruptiveWorks/archipulse (Apache-2.0):
+
+- The technology stack and the technology catalogue show no artifacts. ArchiMate has these in its
+  technology layer, but they are what runs on a technology, such as a deployment, and there can be
+  hundreds of them. Languages, frameworks and products come first.
+- The catalogue names the applications that a technology serves or realizes, as the stack does. It
+  counted assignments only, which ArchiMate does not allow between the two.
+
+diff --git a/internal/viewer/views/tech_catalogue_entries.go b/internal/viewer/views/tech_catalogue_entries.go
+index c31c7b3..9782b98 100644
+--- a/internal/viewer/views/tech_catalogue_entries.go
++++ b/internal/viewer/views/tech_catalogue_entries.go
+@@ -23,7 +23,7 @@ type TechCatalogueData struct {
+ }
+ 
+ // TechCatalogueEntries returns all technology-layer elements with the list of
+-// application elements they host/run (via Assignment relationships).
++// application elements they host, run or serve.
+ func TechCatalogueEntries(db *sql.DB, workspaceID uuid.UUID) (*TechCatalogueData, error) {
+ 	// Step 1: fetch all technology elements.
+ 	rows, err := db.Query(`
+@@ -31,7 +31,8 @@ func TechCatalogueEntries(db *sql.DB, workspaceID uuid.UUID) (*TechCatalogueData
+ 		FROM elements
+ 		WHERE workspace_id = $1
+ 		  AND layer = 'Technology'
+-		ORDER BY type, name`, workspaceID)
++		  AND type <> 'Artifact'
++		ORDER BY type <> 'SystemSoftware', type, name`, workspaceID)
+ 	if err != nil {
+ 		return nil, fmt.Errorf("tech catalogue elements: %w", err)
+ 	}
+@@ -58,8 +59,8 @@ func TechCatalogueEntries(db *sql.DB, workspaceID uuid.UUID) (*TechCatalogueData
+ 		return &TechCatalogueData{Entries: []TechCatalogueEntry{}}, nil
+ 	}
+ 
+-	// Step 2: find which application elements are assigned to each tech element.
+-	// Assignment: tech element (source) → app element (target), or reverse.
++	// Step 2: find which application elements each tech element hosts, runs or serves:
++	// tech element (source) → app element (target).
+ 	asgRows, err := db.Query(fmt.Sprintf(`
+ 		SELECT
+ 			CASE
+@@ -80,7 +81,11 @@ func TechCatalogueEntries(db *sql.DB, workspaceID uuid.UUID) (*TechCatalogueData
+ 			AND e_app.source_id   = r.target_element
+ 			AND e_app.type IN (%s)
+ 		WHERE r.workspace_id = $1
+-		  AND r.type IN ('Assignment', 'AssignmentRelationship')
++		  AND r.type IN (
++		      'Assignment','AssignmentRelationship',
++		      'Realization','RealizationRelationship',
++		      'Serving','ServingRelationship'
++		  )
+ 		  AND e_tech.source_id = ANY($2)
+ 		ORDER BY tech_id, app_name`, appTypesSQL),
+ 		workspaceID, pq.Array(ids))
+diff --git a/internal/viewer/views/technology_stack.go b/internal/viewer/views/technology_stack.go
+index 832c220..eb02e78 100644
+--- a/internal/viewer/views/technology_stack.go
++++ b/internal/viewer/views/technology_stack.go
+@@ -50,9 +50,9 @@ func TechnologyStack(db *sql.DB, workspaceID uuid.UUID) (*TechStackData, error)
+ 		  AND e.type IN (
+ 		      'Node','SystemSoftware','TechnologyService','TechnologyInterface',
+ 		      'TechnologyCollaboration','TechnologyFunction','TechnologyProcess',
+-		      'Artifact','CommunicationNetwork','Path','Device','TechnologyObject'
++		      'CommunicationNetwork','Path','Device','TechnologyObject'
+ 		  )
+-		ORDER BY category, e.name`,
++		ORDER BY e.type <> 'SystemSoftware', category, e.name`,
+ 		workspaceID,
+ 	)
+ 	if err != nil {

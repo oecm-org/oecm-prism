@@ -59,8 +59,11 @@ services:
         oecm-tools: ${OECM_TOOLS:-https://github.com/oecm-org/oecm-tools.git?ref=${OECM_TOOLS_VERSION:-main}&keep-git-dir=true}
         domain-map: ${DOMAIN_MAP:-https://github.com/oecm-org/domain-map.git?ref=${DOMAIN_MAP_VERSION:-main}&keep-git-dir=true}
         oecm-examples: ${OECM_EXAMPLES:-https://github.com/oecm-org/oecm-examples.git?ref=${OECM_EXAMPLES_VERSION:-main}&keep-git-dir=true}
+        # Release 0.6.0, which the changes that are made to it are for.
+        archipulse-source: https://github.com/DisruptiveWorks/archipulse.git?tag=v0.6.0&checksum=d77f69463b83d898cd109493425c29e4d84b4361
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+        GO_IMAGE: ${GO_IMAGE:-golang:1.25-bookworm}
     init: true
     restart: unless-stopped
     depends_on:
@@ -125,10 +128,11 @@ services:
 
   archipulse:
     attach: false
-    # There is no image of it, so it is built from the sources of this release.
+    # There is no image of it, so it is built from its sources, with a few changes.
     image: oecm-prism-archipulse
     build:
-      context: https://github.com/DisruptiveWorks/archipulse.git?tag=v0.6.0&checksum=d77f69463b83d898cd109493425c29e4d84b4361
+      <<: *build
+      target: archipulse
     # By itself, it would also load a demo.
     entrypoint: ['sh', '-c', './archipulse migrate && exec ./archipulse serve']
     restart: unless-stopped

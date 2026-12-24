@@ -92,6 +92,7 @@ those that no viewer here opens, for other programs:
 - **Avro, Protocol Buffers, JSON Schema, CALM, PROV-O and SKOS** have no viewer that runs by itself
   and shows more than the text.
 
+[What you see in each viewer](docs/viewers.md) says where to look in them, and what stays empty and why.
 [Adding a viewer](docs/adding-a-viewer.md) has the steps for more.
 
 ## How it works
@@ -124,6 +125,11 @@ your browser ──► gateway ──► prism, structurizr, archipulse, marquez
   import by itself removes nothing. The views that you save in it are taken along, for each model its
   own. They are all that you can change there: the gateway signs in for you, and passes on nothing
   else.
+- **ArchiPulse** is built here from the sources of its release with
+  [a few changes](packages/archipulse/technology.patch): its technology pages show languages, products
+  and servers, and not the hundreds of deployments and contracts between them.
+- **Marquez** lists one namespace at a time, so Prism puts the lineage of a model into one,
+  `oecm-prism`.
 - **Backstage** asks you to enter as a guest once. It reads a new export within a few seconds; since
   loading its page again would lose your place, its header then offers to do so.
 

@@ -10,4 +10,5 @@ built here with the DBML parser (Apache-2.0), React Flow (MIT) and ELK (EPL-2.0)
 Archi has the font Open Sans (OFL-1.1) added, and Archi runs with Eclipse Temurin (GPL-2.0 with
 Classpath Exception). Structurizr, PostgreSQL and Backstage run from the images of their own
 projects, Marquez from that of its project with the fonts Inconsolata, Karla and Source Code Pro
-(OFL-1.1) added, and ArchiPulse (Apache-2.0) from one that is built from its sources.
+(OFL-1.1) added, and ArchiPulse (Apache-2.0) from one that is built from its sources, with the changes
+in packages/archipulse/technology.patch.

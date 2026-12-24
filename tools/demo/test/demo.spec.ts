@@ -1,28 +1,5 @@
-import { readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { expect, test, type Frame, type Page } from '@playwright/test';
-import type { PrismState, ViewerState } from '../../../packages/server/src/state.ts';
-
-const DEMO = resolve(process.env['DEMO_DIR'] ?? '.prism/demo');
-const MODELS = readdirSync(resolve(DEMO, 'models'), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map(({ name }) => name);
-
-/** What each viewer shows once it has read its part of a model. */
-const SHOWN: Readonly<Record<string, string>> = {
-  'domain-map': 'h1',
-  likec4: 'text=Landscape',
-  structurizr: '.joint-element',
-  archipulse: 'text=Landscape by Domain',
-  archi: '.tree-folder',
-  'swagger-ui': '.info .title',
-  asyncapi: 'text=Operations',
-  'graphql-voyager': 'text=Type List',
-  bpmn: '.djs-element',
-  dbml: '.react-flow__node',
-  marquez: 'text=Table Level',
-  backstage: 'text=/All Components \\(\\d+\\)/',
-};
+import { expect, test, type Page } from '@playwright/test';
+import { MODELS, open, SHOWN, stateOf } from './viewers.ts';
 
 /** Collects what is asked of another server, is missing, or fails. */
 function watch(page: Page): string[] {
@@ -39,18 +16,6 @@ function watch(page: Page): string[] {
     if (message.text().startsWith('Not in the demo')) wrong.push(message.text());
   });
   return wrong;
-}
-
-async function stateOf(page: Page, model: string): Promise<PrismState> {
-  return (await (await page.request.get(`models/${model}/state.json`)).json()) as PrismState;
-}
-
-async function open(page: Page, model: string, { id, title }: ViewerState): Promise<Frame> {
-  await page.goto(`#/${model}/view/${id}`);
-  const element = await page.locator(`iframe[title="${title}"]`).elementHandle();
-  const frame = (await element!.contentFrame())!;
-  await expect(frame.locator(SHOWN[id]!).first(), id).toBeAttached();
-  return frame;
 }
 
 for (const model of MODELS)
