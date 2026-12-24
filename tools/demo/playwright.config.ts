@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 // The journeys through a demo that was built: DEMO_DIR=<directory> npm run test:demo
 const port = 8091;
-const url = `http://localhost:${port}/oecm-prism-demo/`;
+const url = `http://localhost:${port}/oecm-prism/`;
 const directory = resolve(process.env['DEMO_DIR'] ?? '.prism/demo');
 
 export default defineConfig({

@@ -8,6 +8,9 @@ the model again for each viewer and the open pages follow.
 The first page has a tile for each viewer. An open viewer has the whole window, under a thin header
 that leads back, or to another viewer by the list behind its name.
 
+The [demo](https://oecm-org.github.io/oecm-prism/) shows four example models in every viewer, without
+Docker.
+
 [Nothing of the model leaves your computer](#what-stays-on-your-computer): the containers have no way
 to the internet, and the pages may not send anything to other servers.
 
@@ -215,7 +218,11 @@ The demo is Prism with the examples as a directory of files, for a web server th
 as GitHub Pages. It has every viewer: what the services answer is recorded, and their pages get it from
 there. Nothing can be changed in it, and what a page asks beyond that is missing.
 
-It is made from a Prism that runs with Compose and has only the examples. The name keeps its volumes
+[A workflow](.github/workflows/publish-demo.yml) publishes it at <https://oecm-org.github.io/oecm-prism/>
+after each change of Prism. Run it by hand to take over a newer version of DomainMap, oecm-tools or the
+examples.
+
+To make it yourself, start a Prism with Compose that has only the examples. The name keeps its volumes
 apart from those of your own Prism, which has to be stopped for the ports:
 
 ```sh
@@ -223,7 +230,7 @@ export COMPOSE_PROJECT_NAME=oecm-prism-demo OECM_MODEL_DIR=
 docker compose up --build --detach
 npm run demo -- .prism/demo                 # about two minutes; the directory must be empty
 npm run test:demo                           # browser journeys through it
-node tools/demo/serve.ts .prism/demo        # http://localhost:8088/oecm-prism-demo/
+node tools/demo/serve.ts .prism/demo        # http://localhost:8088/oecm-prism/
 docker compose down --volumes
 ```
 

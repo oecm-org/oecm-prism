@@ -29,7 +29,7 @@ function watch(page: Page): string[] {
   const wrong: string[] = [];
   page.on('request', (request) => {
     const url = request.url();
-    if (/^(http|ws)/.test(url) && !url.includes('/oecm-prism-demo/')) wrong.push(`asked ${url}`);
+    if (/^(http|ws)/.test(url) && !url.includes('/oecm-prism/')) wrong.push(`asked ${url}`);
   });
   page.on('response', (response) => {
     if (response.status() >= 400) wrong.push(`${response.status()} ${response.url()}`);

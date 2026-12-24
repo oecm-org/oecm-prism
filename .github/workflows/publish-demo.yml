@@ -1,0 +1,66 @@
+name: Publish the demo
+
+# Runs Prism with the examples, makes the demo of it (README.md#demo), goes through it in a browser
+# and puts it on GitHub Pages: https://oecm-org.github.io/oecm-prism/
+# For that, the source of Pages in the settings of the repository has to be "GitHub Actions". Run it
+# by hand to take over a newer version of DomainMap, oecm-tools or the examples.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-demo
+  cancel-in-progress: false
+
+env:
+  # What the README says for the demo: no model of its own, and this version of Prism.
+  COMPOSE_PROJECT_NAME: oecm-prism-demo
+  OECM_MODEL_DIR: ''
+  OECM_PRISM: .
+
+jobs:
+  build:
+    name: Build the demo and go through it
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Start Prism with every viewer
+        run: docker compose up --build --detach
+      - name: Make the demo
+        run: npm run demo -- .prism/demo
+      - name: Say what the containers said
+        if: failure()
+        run: docker compose ps --all && docker compose logs --tail 40
+      - name: Go through the demo
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:demo
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .prism/demo
+
+  publish:
+    name: Put it on GitHub Pages
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5
