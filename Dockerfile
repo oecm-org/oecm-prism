@@ -46,11 +46,38 @@ RUN npm run build
 # browser does not let it.
 FROM marquezproject/marquez-web:0.50.0 AS marquez
 COPY --from=prism /opt/oecm-prism/packages/marquez/fonts.css dist/fonts/
-COPY --from=prism /opt/oecm-prism/node_modules/@fontsource dist/fonts
+COPY --from=prism --exclude=open-sans /opt/oecm-prism/node_modules/@fontsource dist/fonts
 RUN sed -i -E \
     -e 's#<link [^>]*https://fonts\.[^>]*>##g' \
     -e 's#</head>#<link href="fonts/fonts.css" rel="stylesheet"></head>#' dist/index.html \
   && ! grep -q https:// dist/index.html
+
+# Archi, whose report of the ArchiMate export is one of the viewers. It is offered for Linux on x86-64
+# only, but just the library of its windows depends on the processor, and that is there for both. Its
+# report has the font that its pages would get from the internet.
+FROM ${NODE_IMAGE} AS archi
+ARG TARGETARCH
+WORKDIR /opt/archi
+ADD --checksum=sha256:93642644b8ea5d408fc29b3db8878cc24565b8ee92ddffcb30768dc0c22afb16 \
+  https://github.com/archimatetool/archi.io/releases/download/5_12_1/Archi-Linux64-5.12.1.tgz /tmp/archi.tgz
+ADD --checksum=sha256:aa98dd3361f48e0530a663a535a810bac93eeb12094539d4821ce1c1ab4a80a2 \
+  https://repo1.maven.org/maven2/org/eclipse/platform/org.eclipse.swt.gtk.linux.aarch64/3.135.0/org.eclipse.swt.gtk.linux.aarch64-3.135.0.jar \
+  /tmp/org.eclipse.swt.gtk.linux.aarch64_3.135.0.v20260819-1952.jar
+COPY --from=prism /opt/oecm-prism/packages/archi/fonts.css /tmp/fonts/
+COPY --from=prism /opt/oecm-prism/node_modules/@fontsource/open-sans/[347]00*.css /tmp/fonts/open-sans/
+COPY --from=prism /opt/oecm-prism/node_modules/@fontsource/open-sans/files/*-[347]00-*.woff2 /tmp/fonts/open-sans/files/
+COPY --from=prism /opt/oecm-prism/node_modules/@fontsource/open-sans/LICENSE /tmp/fonts/open-sans/
+RUN tar --extract --file /tmp/archi.tgz --strip-components 1 --exclude Archi/jre --exclude '*.pdf' \
+  && if [ "$TARGETARCH" = arm64 ]; then \
+    rm plugins/org.eclipse.swt.gtk.linux.x86_64_*.jar \
+    && mv /tmp/org.eclipse.swt.*.jar plugins/ \
+    && sed -i 's/org\.eclipse\.swt\.gtk\.linux\.x86_64/org.eclipse.swt.gtk.linux.aarch64/g' \
+      configuration/org.eclipse.equinox.simpleconfigurator/bundles.info; \
+  fi \
+  && cd plugins/com.archimatetool.reports_*/templates/html/lib/bootstrap/css \
+  && cp -r /tmp/fonts/. . \
+  && sed -i 's#https://fonts\.googleapis\.com/[^"]*#fonts.css#' bootstrap.min.yeti.css \
+  && ! grep -q https://fonts bootstrap.min.yeti.css
 
 # What names the commit of each source, for the overview. The patterns match nothing in a source that
 # has none of it, such as a git repository without "keep-git-dir".
@@ -65,8 +92,16 @@ COPY --from=oecm-examples .gi[t]/HEAD .gi[t]/packed-refs /oecm-examples/.git/
 COPY --from=oecm-examples .gi[t]/refs/heads /oecm-examples/.git/refs/heads/
 
 FROM ${NODE_IMAGE}
+# Archi draws the diagrams of its report as if on a screen.
+RUN apt-get update \
+  && apt-get install --yes --no-install-recommends libgtk-3-0 xauth xvfb \
+  && rm -rf /var/lib/apt/lists/*
+COPY --from=eclipse-temurin:21.0.12_8-jre /opt/java/openjdk /opt/java
+COPY --from=archi /opt/archi /opt/archi
 WORKDIR /opt/oecm-prism
 ENV NODE_ENV=production \
+    JAVA_HOME=/opt/java \
+    ARCHI_DIR=/opt/archi \
     PRISM_LISTEN=0.0.0.0 \
     PRISM_PORT=8080 \
     OECM_MODEL_DIR=/model \
@@ -78,6 +113,7 @@ COPY --from=tools /opt/oecm-tools /opt/oecm-tools
 COPY --from=map /opt/domain-map /opt/domain-map
 COPY package.json LICENSE NOTICE ./
 COPY packages/server packages/server
+COPY packages/archi/report.sh packages/archi/
 COPY --from=portal /opt/oecm-prism/packages/portal/dist packages/portal/dist
 COPY --from=oecm-examples package.json LICENSE NOTICE /opt/oecm-examples/
 COPY --from=oecm-examples models /opt/oecm-examples/models

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bar } from './Bar.tsx';
 import { BackIcon, CopyIcon, DownloadIcon } from './icons.tsx';
-import { count, size, type FormatState, type PrismState } from './prism.ts';
+import { count, exportAddress, size, type FormatState, type PrismState } from './prism.ts';
 import { filesAddress, Link } from './router.tsx';
 
 /** Longer files are cut in the page, which would become slow; the download has all of it. */
@@ -37,7 +37,8 @@ interface Props {
   path: string | undefined;
 }
 
-export function FilesPage({ state: { formats, viewers }, format: id, path }: Props) {
+export function FilesPage({ state, format: id, path }: Props) {
+  const { formats, viewers } = state;
   const format = formats.find((candidate) => candidate.id === id);
   return (
     <section className="screen" aria-label="Files">
@@ -45,7 +46,7 @@ export function FilesPage({ state: { formats, viewers }, format: id, path }: Pro
       {format === undefined ? (
         <Formats formats={formats} />
       ) : (
-        <FormatFiles format={format} path={path} />
+        <FormatFiles state={state} format={format} path={path} />
       )}
     </section>
   );
@@ -77,7 +78,13 @@ function Formats({ formats }: { formats: FormatState[] }) {
   );
 }
 
-function FormatFiles({ format, path }: { format: FormatState; path: string | undefined }) {
+interface FileProps {
+  state: PrismState;
+  format: FormatState;
+  path: string | undefined;
+}
+
+function FormatFiles({ state, format, path }: FileProps) {
   const { id, name, files } = format;
   const file = files.find((candidate) => candidate.path === path) ?? files[0];
   return (
@@ -99,18 +106,15 @@ function FormatFiles({ format, path }: { format: FormatState; path: string | und
           ))}
         </nav>
       )}
-      <FileView key={`${id}/${file?.path}`} format={format} path={file?.path} />
+      <FileView key={`${id}/${file?.path}`} state={state} format={format} path={file?.path} />
     </div>
   );
 }
 
-function FileView({ format, path }: { format: FormatState; path: string | undefined }) {
+function FileView({ state, format, path }: FileProps) {
   const [text, setText] = useState<string>();
   const [copied, setCopied] = useState(false);
-  const url =
-    path === undefined
-      ? undefined
-      : `/exports/${format.id}/${path.split('/').map(encodeURIComponent).join('/')}`;
+  const url = path === undefined ? undefined : exportAddress(state, format.id, path);
   useEffect(() => {
     if (url === undefined) return;
     const abort = new AbortController();
@@ -154,7 +158,7 @@ function FileView({ format, path }: { format: FormatState; path: string | undefi
                 <CopyIcon /> {copied ? 'Copied' : 'Copy'}
               </button>
             )}
-            <a className="button" href={`${url}?download`}>
+            <a className="button" href={`${url}?download`} download>
               <DownloadIcon /> Download
             </a>
           </div>

@@ -1,4 +1,6 @@
-// The pages of the portal, each with an address of its own so that it can be kept and shared.
+// The pages of the portal, each with an address of its own so that it can be kept and shared. The demo
+// has them in the fragment, after the model that is shown, such as "#/wallet/view/archi": it is a
+// directory of files, which answers for no other address.
 
 import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
 
@@ -7,6 +9,26 @@ export type Page =
   | { name: 'viewer'; id: string; entry: string | undefined }
   | { name: 'files'; format: string | undefined; path: string | undefined };
 
+/** Whether this is the demo, which has no server. */
+export const DEMO = import.meta.env.MODE === 'demo';
+
+const inFragment = (): RegExpExecArray | null => /^#\/([^/]+)(\/.*)?$/.exec(location.hash);
+const addressNow = (): string =>
+  DEMO ? (inFragment()?.[2] ?? '/') : location.pathname + location.search;
+const urlOf = (address: string, model = shownModel()): string =>
+  DEMO ? `#/${model}${address}` : address;
+
+/** In the demo, the model that the address names. */
+export function shownModel(): string | undefined {
+  return DEMO ? inFragment()?.[1] : undefined;
+}
+
+/** In the demo, goes to the first page of a model. */
+export function changeModel(id: string, replace = false): void {
+  history[replace ? 'replaceState' : 'pushState'](null, '', urlOf('/', id));
+  tell();
+}
+
 const listeners = new Set<() => void>();
 const tell = (): void => {
   for (const listener of listeners) listener();
@@ -14,19 +36,19 @@ const tell = (): void => {
 window.addEventListener('popstate', tell);
 
 export function go(address: string, replace = false): void {
-  if (address === location.pathname + location.search) return;
-  history[replace ? 'replaceState' : 'pushState'](null, '', address);
+  if (address === addressNow()) return;
+  history[replace ? 'replaceState' : 'pushState'](null, '', urlOf(address));
   tell();
 }
 
+/** Calls the listener whenever the address changes, until the function that it returns is called. */
+export function watchAddress(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function useAddress(): string {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => location.pathname + location.search,
-  );
+  return useSyncExternalStore(watchAddress, addressNow);
 }
 
 export function usePage(): Page {
@@ -66,7 +88,7 @@ export function Link({
     event.preventDefault();
     go(href);
   };
-  return <a {...rest} href={href} onClick={open} />;
+  return <a {...rest} href={urlOf(href)} onClick={open} />;
 }
 
 function decode(part: string): string {

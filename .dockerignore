@@ -11,4 +11,5 @@
 !.git/refs/heads
 **/node_modules
 **/dist
+**/dist-demo
 **/test

@@ -14,10 +14,10 @@ export default defineConfig({
   testDir: 'e2e',
   // One server and one model, so one after the other.
   workers: 1,
-  timeout: 60_000,
+  timeout: 120_000,
   expect: { timeout: 30_000 },
   reporter: 'list',
-  use: { baseURL: url, trace: 'retain-on-failure' },
+  use: { baseURL: url, trace: 'retain-on-failure', actionTimeout: 30_000 },
   ...(process.env['PRISM_URL'] === undefined
     ? {
         webServer: {

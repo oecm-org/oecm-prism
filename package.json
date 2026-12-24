@@ -14,9 +14,11 @@
   "scripts": {
     "build": "npm run build --workspace @oecm-prism/portal",
     "start": "node packages/server/src/main.ts",
+    "demo": "npm run build --workspace @oecm-prism/portal -- --mode demo && node tools/demo/build.ts",
     "dev:portal": "npm run dev --workspace @oecm-prism/portal",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
+    "test:demo": "playwright test --config tools/demo/playwright.config.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p packages/portal/tsconfig.json",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

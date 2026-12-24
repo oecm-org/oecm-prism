@@ -1,0 +1,10 @@
+{
+  "name": "@oecm-prism/archi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What makes a viewer of Archi: the script that writes its report, and the font that the pages of the report would get from the internet.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@fontsource/open-sans": "5.3.1"
+  }
+}

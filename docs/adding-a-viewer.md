@@ -24,13 +24,14 @@ The header offers a list when there are several files, and loads the page again 
 
 ## `site`: a static site that is built
 
-For a tool that writes a site from the model, such as LikeC4.
+For a tool that writes a site from an exported file, such as LikeC4 or Archi.
 
-1. Add the command that builds it to `SITES` in [sites.ts](../packages/server/src/sites.ts). It gets
-   the normalized model and an empty directory.
-2. Install the tool in the [Dockerfile](../Dockerfile).
+1. Add the command that builds it to `SITES` in [sites.ts](../packages/server/src/sites.ts), with the
+   file that it reads. It writes to an empty directory.
+2. Install the tool in the [Dockerfile](../Dockerfile). When Prism should also run without it, name the
+   setting that says where it is as the `config` of the entry.
 
-The site is built after every change of the normalized model, next to the one that is shown, and
+The site is built after every change of the model, next to the one that is shown, and
 takes its place when it is complete.
 
 ## `service`: a server of its own
@@ -70,3 +71,10 @@ Add what the viewer shows of the example model to `VIEWERS` in
 [prism.spec.ts](../e2e/prism.spec.ts). The journeys then open it from its tile, and check that
 it shows a change of the model by itself. Another one checks that nothing that its page asks of
 other servers arrives there.
+
+## The demo
+
+The [demo](../README.md#demo) takes a viewer of the kinds `files` and `site` as it is. For a `service`,
+add to `SERVICES` in [services.ts](../tools/demo/services.ts) what to record of its answers and how to
+get its pages, and to [pages](../tools/demo/pages) the script that answers them. Add what the viewer
+shows to `SHOWN` in [demo.spec.ts](../tools/demo/test/demo.spec.ts).

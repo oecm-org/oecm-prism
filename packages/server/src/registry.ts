@@ -23,6 +23,8 @@ interface Common {
 /** A static site that is built from the model (sites.ts). */
 export interface SiteViewer extends Common {
   kind: 'site';
+  /** The setting that holds the program that builds it, when Prism may be without it. */
+  config?: 'archi';
 }
 
 /** A page of the portal that shows one exported file: packages/portal/viewers/<id>/index.html. */
@@ -120,6 +122,16 @@ export const VIEWERS: readonly Viewer[] = [
     start: starts('archipulse'),
   },
   {
+    id: 'archi',
+    kind: 'site',
+    title: 'Archi',
+    summary: 'ArchiMate report',
+    area: 'Architecture',
+    homepage: 'https://www.archimatetool.com',
+    formats: ['archimate'],
+    config: 'archi',
+  },
+  {
     id: 'swagger-ui',
     kind: 'files',
     title: 'Swagger UI',
@@ -207,7 +219,7 @@ export const VIEWERS: readonly Viewer[] = [
 
 /** The viewers that this server can offer with its settings, before anything was exported. */
 export function initialViewers(config: Config): ViewerState[] {
-  return VIEWERS.filter((viewer) => viewer.kind !== 'service' || config[viewer.config]).map(
+  return VIEWERS.filter((viewer) => !('config' in viewer) || config[viewer.config!]).map(
     (viewer) => ({
       id: viewer.id,
       kind: viewer.kind,
