@@ -15,7 +15,7 @@ const TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
 };
-export const PATH = '/oecm-prism-demo/';
+export const PATH = '/oecm-prism/';
 
 const [directory = '.prism/demo', port = '8088'] = process.argv.slice(2);
 const root = resolve(directory);
