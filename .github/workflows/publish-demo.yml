@@ -6,7 +6,7 @@ name: Publish the demo
 # by hand to take over a newer version of DomainMap, oecm-tools or the examples.
 on:
   push:
-    branches: [main]
+    branches: [main, claude/vigilant-goodall-ii3m7c] # only to try it
     paths-ignore: ['**.md']
   workflow_dispatch:
 
