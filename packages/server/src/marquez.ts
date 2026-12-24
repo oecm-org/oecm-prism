@@ -16,6 +16,9 @@ interface LineageEvent {
   outputs?: Dataset[];
 }
 
+/** The namespace that has the lineage in Marquez. */
+const NAMESPACE = 'oecm-prism';
+
 /**
  * Makes Marquez show exactly the exported events. Events only ever add to Marquez, so the namespaces
  * that were sent before are deleted first; those of others in the same Marquez stay.
@@ -27,7 +30,7 @@ export async function sendLineage({
   signal,
 }: Delivery): Promise<ViewerEntry[]> {
   const { api } = config.marquez!;
-  const events = contents.flatMap((content) => JSON.parse(content) as LineageEvent[]);
+  const events = contents.flatMap((content) => together(JSON.parse(content)) as LineageEvent[]);
   const record = join(records, 'marquez.namespaces.json');
   const namespaces = namespacesOf(events);
   const before = await readNamespaces(record);
@@ -35,10 +38,31 @@ export async function sendLineage({
   await writeFile(record, JSON.stringify([...new Set([...before, ...namespaces])]));
   for (const namespace of new Set([...before, ...namespaces]))
     await call(api, 'DELETE', `/api/v1/namespaces/${encodeURIComponent(namespace)}`, signal, [404]);
+  // The export has no times, and says 1970, so that it is the same for the same model. Marquez shows
+  // the time as that of the last change.
+  const eventTime = new Date().toISOString();
   // One after the other: an event may refer to a dataset that an earlier one describes.
-  for (const event of events) await call(api, 'POST', '/api/v1/lineage', signal, [], event);
+  for (const event of events)
+    await call(api, 'POST', '/api/v1/lineage', signal, [], { ...event, eventTime });
   await writeFile(record, JSON.stringify(namespaces));
   return lineageEntries(events);
+}
+
+/**
+ * Puts everything in one namespace. In the export, a table is in that of its data store, and Marquez
+ * lists only one namespace at a time: of a model with 50 stores, the tables of the first one. The
+ * name of a table says then which store it is in; the other names are identifiers in the model.
+ */
+function together(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(together);
+  if (typeof value !== 'object' || value === null) return value;
+  const moved = Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [key, together(inner)]),
+  );
+  const { namespace, name } = moved;
+  if (typeof namespace !== 'string' || typeof name !== 'string') return moved;
+  const identifier = namespace === 'default' || name.startsWith(`${namespace}/`);
+  return { ...moved, namespace: NAMESPACE, name: identifier ? name : `${namespace}.${name}` };
 }
 
 /** The pages of Marquez that show the graph around each job, or each dataset without jobs. */

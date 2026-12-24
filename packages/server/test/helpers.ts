@@ -50,7 +50,11 @@ export async function fakeTools(directory: string): Promise<string> {
         openapi: format('openapi', ({ apis = [] }) =>
           apis.map((name) => ({ path: name + '.openapi.yaml', content: 'openapi: ' + name }))),
         openlineage: format('openlineage', ({ jobs = [] }) =>
-          [{ path: 'openlineage.json', content: JSON.stringify(jobs.map((name) => ({ job: { namespace: 'n', name } }))) }]),
+          [{ path: 'openlineage.json', content: JSON.stringify(jobs.map((name) => ({
+            eventTime: '1970-01-01T00:00:00Z',
+            job: { namespace: 'default', name },
+            inputs: [{ namespace: 'warehouse', name: 'warehouse/items' }, { namespace: 'warehouse/items', name: 'stock' }],
+          }))) }]),
         archimate: format('archimate', ({ elements = [] }) =>
           [{ path: 'model.xml', content: elements.map((name) => '<element name="' + name + '"/>').join('') }]),
         dbml: format('dbml', ({ stores = {} }) =>

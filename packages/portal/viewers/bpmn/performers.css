@@ -1,0 +1,16 @@
+/* Who performs a task, and with whom, above its box. */
+.performer {
+  width: 190px;
+  padding-bottom: 2px;
+  color: #1d4ed8;
+  font:
+    600 11px/14px Arial,
+    sans-serif;
+  transform: translateY(-100%);
+}
+
+.performer div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
